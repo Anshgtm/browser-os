@@ -1,12 +1,12 @@
 import { applications, isCoreApp, type CoreAppId } from '../system/applications';
 import { useWindows } from '../system/windows';
-import { Battery, FileText, Folder, Layers, SlidersHorizontal, Wifi, WifiOff } from 'lucide-react';
+import { FileText, Folder } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useDesktop, type ItemKind } from '../system/desktop-state';
 import { CommandMenu, type MenuAction, type MenuPosition } from './command-menu';
-import { DesktopWidgets, useOnline } from './desktop-widgets';
+import { DesktopWidgets } from './desktop-widgets';
 import { ItemDialog } from './item-dialog';
-import { useLocalTime } from './local-time';
+import { ThanasMenuBar, useFocusedApplication } from './thanas-menu-bar';
 
 type Menu = 'Strata' | 'File' | 'Edit' | 'View' | 'Window' | 'Desktop' | 'Item';
 const menus = ['Strata', 'File', 'Edit', 'View', 'Window'] as const;
@@ -15,51 +15,21 @@ const sizes = ['small', 'medium', 'large'] as const;
 const sorts = ['manual', 'name', 'type', 'date'] as const;
 const dockPositions = ['bottom', 'left', 'right'] as const;
 
-function SystemStatus() {
-  const online = useOnline();
-  const now = useLocalTime();
-  const [charge, setCharge] = useState<number>();
-  useEffect(() => {
-    type BatteryStatus = EventTarget & { level: number };
-    const device = navigator as Navigator & { getBattery?: () => Promise<BatteryStatus> };
-    let active = true;
-    let status: BatteryStatus | undefined;
-    const update = () => { if (status) setCharge(Math.round(status.level * 100)); };
-    void device.getBattery?.().then((battery) => {
-      if (!active) return;
-      status = battery;
-      update();
-      battery.addEventListener('levelchange', update);
-    }).catch(() => undefined);
-    return () => {
-      active = false;
-      status?.removeEventListener('levelchange', update);
-    };
-  }, []);
-
-  return <>
-    {online !== undefined && <span className="connection-status" title={online ? 'Browser online' : 'Browser offline'} role="img" aria-label={online ? 'Browser online' : 'Browser offline'}>
-      {online ? <Wifi size={15} /> : <WifiOff size={15} />}
-    </span>}
-    {charge !== undefined && <span className="connection-status" role="img" title={'Battery ' + charge + '%'} aria-label={'Battery ' + charge + '%'}><Battery size={17} /></span>}
-    <time dateTime={now?.toISOString()}>
-      <span className="system-date">{now?.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
-      <span>{now?.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
-    </time>
-  </>;
-}
-
 interface WorkspaceProps {
   filesOpen: boolean;
   showFiles: () => void;
   hideFiles: () => void;
   showAppearance: () => void;
   showLauncher: () => void;
+  showMission: () => void;
+  pauseDesktop: () => void;
   alerts: ReactNode;
+  renderShell: (surfaces: { menuBar: ReactNode; desktopItems: ReactNode }) => ReactNode;
 }
 
-export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearance, showLauncher, alerts }: WorkspaceProps) {
+export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearance, showLauncher, showMission, pauseDesktop, alerts, renderShell }: WorkspaceProps) {
   const desktop = useDesktop();
+  const { focusedWindow, focusedApp } = useFocusedApplication();
   const { items, sort, iconSize, iconsVisible, update } = desktop;
   const [selected, setSelected] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string>();
@@ -142,6 +112,7 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
   });
   const appActions: Record<Menu, MenuAction[]> = {
     Strata: [
+      { label: 'Pause desktop', run: pauseDesktop },
       { label: 'Applications…', run: showLauncher },
       ...registered.map((app) => ({ label: 'Open ' + applications[app].name, run: () => useWindows.getState().launch(app) })),
       { label: 'Appearance…', run: showAppearance },
@@ -157,6 +128,18 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
     Edit: editActions,
     View: viewActions,
     Window: [
+      { label: 'Mission Control', run: showMission },
+      { label: 'Minimize active window', disabled: !focusedWindow, run: () => {
+        if (focusedWindow) useWindows.getState().minimize(focusedWindow.id);
+      } },
+      { label: focusedWindow?.layout === 'maximized' ? 'Restore active window' : 'Maximize active window',
+        disabled: !focusedWindow, run: () => {
+          if (focusedWindow) useWindows.getState().layout(focusedWindow.id, focusedWindow.layout === 'maximized' ? 'floating' : 'maximized');
+        } },
+      { label: 'Close active window', disabled: !focusedWindow, run: () => {
+        if (focusedWindow) useWindows.getState().close(focusedWindow.id);
+      } },
+      { label: 'Show or restore desktop', run: () => useWindows.getState().showDesktop() },
       { label: 'Show Files', disabled: filesOpen, run: showFiles },
       { label: 'Close Files', disabled: !filesOpen, run: hideFiles },
     ],
@@ -175,21 +158,14 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
     setMenu({ name: id ? 'Item' : 'Desktop', position: { x: event.clientX, y: event.clientY } });
   }
 
-  return <>
-    <header className="system-bar">
-      <nav className="system-menus" aria-label="System menu">
-        {menus.map((name) => <button key={name} type="button" className={name === 'Strata' ? 'wordmark' : undefined}
-          aria-haspopup="menu" aria-expanded={menu?.name === name} onClick={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            setMenu({ name, position: { x: rect.left, y: rect.bottom + 4 } });
-          }}>{name === 'Strata' && <Layers size={17} aria-hidden="true" />}{name}</button>)}
-      </nav>
-      <div className="system-actions">
-        <SystemStatus />
-        {alerts}
-        <button type="button" className="icon-button" aria-label="Open appearance" onClick={showAppearance}><SlidersHorizontal size={17} /></button>
-      </div>
-    </header>
+  const menuBar = (
+    <ThanasMenuBar menus={menus} activeMenu={menu?.name} appName={focusedApp?.name}
+      status={alerts} onAppearance={showAppearance} onMenu={(name, event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setMenu({ name, position: { x: rect.left, y: rect.bottom + 4 } });
+      }} />
+  );
+  const desktopItems = (
 
     <section className="desktop-surface" aria-label="Desktop items" tabIndex={0}
       onClick={(event) => { if (event.target === event.currentTarget) { setSelected([]); setAnchor(undefined); } }}
@@ -269,6 +245,9 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
         </div>
       </div>
     </section>
+  );
+  return <>
+    {renderShell({ menuBar, desktopItems })}
     <span role="status" className="sr-only">{message}</span>
     {menu && <CommandMenu position={menu.position} actions={appActions[menu.name]} close={() => setMenu(undefined)} />}
     {target && dialog && <ItemDialog key={target.id + dialog.rename} item={target} rename={dialog.rename} close={() => setDialog(undefined)} />}

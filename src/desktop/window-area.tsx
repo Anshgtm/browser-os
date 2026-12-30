@@ -1,11 +1,18 @@
-import { Maximize2, Minus, Square, X } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { LayoutGrid } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
 import { Component, Suspense, type ReactNode, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { applications, type AppProps } from '../system/applications';
+import { Window } from './thanas-source/Window';
+import { canDragWindow, dragWindowBounds, resizeWindowBounds } from './thanas-window-gestures';
 import type { Bounds } from '../system/contracts';
-import { useWindows, type AppWindow } from '../system/windows';
+import { useWindows, type AppWindow, type WindowLayout } from '../system/windows';
 
 type Area = { width: number; height: number };
+const layouts = {
+  left: 'Left half', right: 'Right half',
+  'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right',
+  maximized: 'Maximize', floating: 'Restore floating',
+} satisfies Record<WindowLayout, string>;
 
 class AppErrorBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -18,11 +25,13 @@ class AppErrorBoundary extends Component<{ name: string; children: ReactNode }, 
   }
 }
 
-function resolveBounds(entry: AppWindow, area: Area): Bounds {
-  if (entry.layout === 'maximized') return { x: 0, y: 0, ...area };
-  if (entry.layout !== 'floating') {
+function resolveBounds(entry: AppWindow, area: Area, layout = entry.layout): Bounds {
+  if (layout === 'maximized') return { x: 0, y: 0, ...area };
+  if (layout !== 'floating') {
     const width = area.width / 2;
-    return { x: entry.layout === 'right' ? width : 0, y: 0, width, height: area.height };
+    const quarter = layout.includes('-');
+    const height = quarter ? area.height / 2 : area.height;
+    return { x: layout.endsWith('right') ? width : 0, y: layout.startsWith('bottom') ? height : 0, width, height };
   }
   const width = Math.min(entry.bounds.width, area.width);
   const height = Math.min(entry.bounds.height, area.height);
@@ -33,87 +42,94 @@ function resolveBounds(entry: AppWindow, area: Area): Bounds {
   };
 }
 
-function WindowFrame({ entry, area, focused, appProps }: {
-  entry: AppWindow; area: Area; focused: boolean; appProps: AppProps;
+function layoutAt(x: number, y: number, rect: DOMRect): WindowLayout | undefined {
+  const nearLeft = x <= rect.left + 18;
+  const nearRight = x >= rect.right - 18;
+  if (nearLeft || nearRight) {
+    if (y <= rect.top + 45) return nearLeft ? 'top-left' : 'top-right';
+    if (y >= rect.bottom - 45) return nearLeft ? 'bottom-left' : 'bottom-right';
+    return nearLeft ? 'left' : 'right';
+  }
+  if (y <= rect.top + 12) return 'maximized';
+}
+
+/** Window.tsx title/control/content structure adapted from ThanasOS (MIT). Copyright (c) 2026 Thanas R. */
+function WindowFrame({ entry, area, focused, visible, stack, appProps }: {
+  entry: AppWindow; area: Area; focused: boolean; visible: boolean; stack: number; appProps: AppProps;
 }) {
   const app = applications[entry.app];
   const state = useWindows.getState();
   const reduceMotion = useReducedMotion();
   const bounds = resolveBounds(entry, area);
-  const gesture = useRef<{ x: number; y: number; bounds: Bounds; resize: boolean } | null>(null);
+  const gesture = useRef<{ x: number; y: number; bounds: Bounds; edge: string; preview?: WindowLayout } | null>(null);
+  const [preview, setPreview] = useState<WindowLayout>();
+  const [layoutOpen, setLayoutOpen] = useState(false);
 
-  function start(event: PointerEvent<HTMLElement>, resize = false) {
-    if (event.button !== 0 || entry.layout !== 'floating' || (event.target as HTMLElement).closest('button')) return;
+  function start(event: PointerEvent<HTMLElement>, edge = '') {
+    if (event.button !== 0 || entry.layout !== 'floating' || !canDragWindow(event.target)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    gesture.current = { x: event.clientX, y: event.clientY, bounds, resize };
+    gesture.current = { x: event.clientX, y: event.clientY, bounds, edge };
   }
 
   function move(event: PointerEvent<HTMLElement>) {
     const initial = gesture.current;
     if (!initial) return;
-    const x = event.clientX - initial.x;
-    const y = event.clientY - initial.y;
+    const dx = event.clientX - initial.x;
+    const dy = event.clientY - initial.y;
     const origin = initial.bounds;
-    if (initial.resize) {
-      state.move(entry.id, {
-        ...origin,
-        width: Math.min(area.width - origin.x, Math.max(Math.min(app.minimum[0], area.width), origin.width + x)),
-        height: Math.min(area.height - origin.y, Math.max(Math.min(app.minimum[1], area.height), origin.height + y)),
-      });
-    } else {
-      state.move(entry.id, {
-        ...origin,
-        x: Math.min(area.width - origin.width, Math.max(0, origin.x + x)),
-        y: Math.min(area.height - origin.height, Math.max(0, origin.y + y)),
-      });
+    if (initial.edge) {
+      state.move(entry.id, resizeWindowBounds(origin, area, app.minimum, initial.edge, dx, dy));
+      return;
     }
+    if (Math.hypot(dx, dy) < 5) return;
+    const rect = event.currentTarget.closest('.window-area')?.getBoundingClientRect();
+    initial.preview = rect ? layoutAt(event.clientX, event.clientY, rect) : undefined;
+    setPreview(initial.preview);
+    state.move(entry.id, dragWindowBounds(origin, area, dx, dy));
   }
 
-  function stop(event: PointerEvent<HTMLElement>) {
-    const initial = gesture.current;
+  function stop(apply = false) {
+    const target = gesture.current?.preview;
     gesture.current = null;
-    if (!initial || initial.resize || event.type !== 'pointerup' || Math.abs(event.clientX - initial.x) < 8) return;
-    const areaRect = event.currentTarget.closest('.window-area')?.getBoundingClientRect();
-    if (!areaRect) return;
-    if (event.clientX <= areaRect.left + 14) state.layout(entry.id, 'left');
-    else if (event.clientX >= areaRect.right - 14) state.layout(entry.id, 'right');
+    setPreview(undefined);
+    if (apply && target) state.layout(entry.id, target);
   }
 
   function toggleMaximize() { state.layout(entry.id, entry.layout === 'maximized' ? 'floating' : 'maximized'); }
   const Icon = app.icon;
   const Content = app.component;
+  const target = preview && resolveBounds(entry, area, preview);
 
-  return <motion.section className="app-window" aria-label={app.name} data-focused={focused} data-layout={entry.layout}
-    hidden={entry.minimized} style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }}
-    onPointerDown={() => { if (!focused) state.focus(entry.id); }}
-    initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14 }}>
-    <header className="title-strip" onPointerDown={(event) => start(event)} onPointerMove={move}
-      onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={() => { gesture.current = null; }}
-      onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest('button')) toggleMaximize(); }}>
-      <span><Icon size={16} aria-hidden="true" />{app.name}</span>
-      <div className="window-controls">
-        <button type="button" className="icon-button" aria-label={'Minimize ' + app.name} onClick={() => state.minimize(entry.id)}><Minus size={16} /></button>
-        <button type="button" className="icon-button"
-          aria-label={(entry.layout === 'maximized' ? 'Restore ' : 'Maximize ') + app.name} onClick={toggleMaximize}>
-          {entry.layout === 'maximized' ? <Square size={13} /> : <Maximize2 size={14} />}
-        </button>
-        <button type="button" className="icon-button" aria-label={'Close ' + app.name} onClick={() => state.close(entry.id)}><X size={17} /></button>
-      </div>
-    </header>
-    <div className="app-window-body">
+  return <>
+    {target && visible && <div className="window-snap-preview" aria-hidden="true"
+      style={{ left: target.x, top: target.y, width: target.width, height: target.height, zIndex: stack - 1 }} />}
+    <Window name={app.name} bounds={bounds} stack={stack} layout={entry.layout} isFocused={focused}
+      visible={visible} reducedMotion={reduceMotion} focusWindow={() => { if (!focused) state.focus(entry.id); }}
+      closeWindow={() => state.close(entry.id)} minimizeWindow={() => state.minimize(entry.id)}
+      maximizeWindow={toggleMaximize} startDrag={start} move={move} stop={stop} tools={<>
+          <div className="layout-picker" onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setLayoutOpen(false);
+          }} onKeyDown={(event) => { if (event.key === 'Escape') setLayoutOpen(false); }}>
+            <button type="button" className="icon-button" aria-label={'Layouts for ' + app.name} aria-expanded={layoutOpen} onClick={() => setLayoutOpen(!layoutOpen)}><LayoutGrid size={15} /></button>
+            {layoutOpen && <div className="window-layout-menu" role="group" aria-label="Snap layouts">
+              {(Object.entries(layouts) as [WindowLayout, string][]).map(([layout, label]) =>
+                <button type="button" key={layout} aria-pressed={entry.layout === layout}
+                  onClick={() => { state.layout(entry.id, layout); setLayoutOpen(false); }}>{label}</button>)}
+            </div>}
+          </div>
+          <Icon size={16} aria-hidden="true" />
+      </>}>
       <AppErrorBoundary name={app.name}>
-        <Suspense fallback={<p className="app-padding" role="status">Opening {app.name}…</p>}><Content {...appProps} /></Suspense>
+        <Suspense fallback={<p className="app-padding app-loading" role="status">Opening {app.name}…</p>}><Content {...appProps} /></Suspense>
       </AppErrorBoundary>
-    </div>
-    {entry.layout === 'floating' && <div className="window-resize" aria-hidden="true"
-      onPointerDown={(event) => start(event, true)} onPointerMove={move}
-      onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={() => { gesture.current = null; }} />}
-  </motion.section>;
+    </Window>
+  </>;
 }
 
 export function WindowArea(props: AppProps) {
   const windows = useWindows((state) => state.windows);
-  const active = windows.filter((entry) => !entry.minimized).at(-1)?.id;
+  const activeSpace = useWindows((state) => state.activeSpace);
+  const active = windows.filter((entry) => !entry.minimized && entry.workspaceId === activeSpace).at(-1)?.id;
   const element = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<Area>();
   useEffect(() => {
@@ -125,6 +141,8 @@ export function WindowArea(props: AppProps) {
   }, []);
 
   return <div ref={element} className="window-area">
-    {area && windows.map((entry) => <WindowFrame key={entry.id} entry={entry} area={area} focused={entry.id === active} appProps={props} />)}
+    {area && [...windows].sort((first, second) => first.id - second.id).map((entry) =>
+      <WindowFrame key={entry.id} entry={entry} area={area} focused={entry.id === active}
+        visible={!entry.minimized && entry.workspaceId === activeSpace} stack={windows.indexOf(entry) * 2 + 2} appProps={props} />)}
   </div>;
 }

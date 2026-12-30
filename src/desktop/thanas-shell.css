@@ -1,0 +1,57 @@
+/* Strata's rendering of the upstream shell composition. */
+.desktop:has(.thanas-desktop-stage) { display: block; }
+.thanas-desktop-stage {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: grid;
+  grid-template: 38px 1fr auto / minmax(0, 1fr);
+}
+.thanas-menubar {
+  padding-inline: 12px;
+  gap: 8px;
+  background: #192437f0;
+  border-bottom: 1px solid #92b9e14d;
+  box-shadow: 0 1px 10px #141c2f40;
+}
+.thanas-menubar .wordmark { margin-right: 3px; padding-inline: 8px; background: #355071; }
+.thanas-menubar .wordmark svg { color: #bce1fc; }
+.thanas-menubar .system-menus { gap: 3px; }
+.thanas-menubar .menu-focused-app { border: 0; color: #c0d9f2; margin: 0 2px; }
+.thanas-menubar .system-actions time { padding-left: 5px; border-left: 1px solid #ffffff2f; }
+.thanas-desktop-stage .desktop-surface { inset-block-start: 38px; }
+.thanas-desktop-stage .window-area { top: 45px; }
+.thanas-desktop-stage .desktop-layout { flex-direction: row-reverse; }
+.thanas-desktop-stage .desktop-widgets { justify-content: start; }
+.thanas-desktop-stage .desktop-app-rail { grid-auto-flow: column; }
+.thanas-window .title-strip, .thanas-window:not([data-focused="true"]) .title-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: 'controls title tools';
+  gap: 5px;
+  height: 40px;
+  padding: 0 9px;
+  background: #24354c;
+  color: #edf4ff;
+  border-bottom-color: #151f32;
+}
+.thanas-window:not([data-focused="true"]) .title-strip { background: #333a47; color: #d4dae6; }
+.thanas-window .thanas-window-title { grid-area: title; justify-self: center; font-weight: 630; letter-spacing: .015em; }
+.thanas-window .window-controls { grid-area: controls; justify-self: start; gap: 2px; }
+.thanas-window .window-controls .icon-button { width: 25px; height: 23px; border: 1px solid #ffffff27; border-radius: 4px; background: #ffffff0c; }
+.thanas-window .window-controls .icon-button:hover { background: #ffffff26; }
+.thanas-window .window-controls .icon-button:first-child:hover { background: #ad382a; }
+.thanas-window-tools { grid-area: tools; justify-self: end; display: flex; align-items: center; gap: 5px; color: #c8e0fb; }
+.thanas-window-tools .window-layout-menu { right: 0; }
+@media (max-width: 620px) {
+  .thanas-menubar { padding-inline: 5px; gap: 3px; }
+  .thanas-menubar .system-menus { gap: 0; }
+  .thanas-menubar .system-actions { gap: 1px; }
+  .thanas-window-tools > svg { display: none; }
+  .thanas-desktop-stage .desktop-layout { flex-direction: column; align-items: end; }
+  .thanas-desktop-stage .desktop-app-rail { grid-auto-flow: row; }
+}
+
+.thanas-desktop-content, .thanas-desktop-stage > .menubar-slide { display: contents; }
+
