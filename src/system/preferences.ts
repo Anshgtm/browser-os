@@ -6,15 +6,51 @@ interface SystemPreferences {
   accent: 'red' | 'blue' | 'green';
   profile: string;
   volume: number;
+  brightness: number;
+  wifi: boolean;
+  bluetooth: boolean;
+  airdrop: boolean;
+  focus: boolean;
+  lowPowerMode: boolean;
+  showTurtleLogo: boolean;
   notify: boolean;
   shortcutKey: 'j' | 'k';
   update: (patch: Partial<Omit<SystemPreferences, 'update'>>) => void;
 }
 
 export const useSystemPreferences = create<SystemPreferences>()(persist((set) => ({
-  theme: 'light', accent: 'red', profile: 'Local user', volume: 40, notify: true, shortcutKey: 'k',
+  theme: 'dark',
+  accent: 'blue',
+  profile: 'Local user',
+  volume: 65,
+  brightness: 90,
+  wifi: true,
+  bluetooth: true,
+  airdrop: true,
+  focus: false,
+  lowPowerMode: false,
+  showTurtleLogo: true,
+  notify: true,
+  shortcutKey: 'k',
   update: (patch) => set(patch),
-}), { name: 'strata-system', version: 1, skipHydration: true }));
+}), { name: 'strata-system', version: 2, skipHydration: true, migrate: (stored) => {
+  const previous = (stored as Partial<SystemPreferences> | undefined) ?? {};
+  return {
+    theme: previous.theme ?? 'dark',
+    accent: previous.accent ?? 'blue',
+    profile: previous.profile ?? 'Local user',
+    volume: typeof previous.volume === 'number' ? previous.volume : 65,
+    brightness: typeof previous.brightness === 'number' ? previous.brightness : 90,
+    wifi: previous.wifi ?? true,
+    bluetooth: previous.bluetooth ?? true,
+    airdrop: previous.airdrop ?? true,
+    focus: previous.focus ?? false,
+    lowPowerMode: previous.lowPowerMode ?? false,
+    showTurtleLogo: previous.showTurtleLogo ?? true,
+    notify: previous.notify ?? true,
+    shortcutKey: previous.shortcutKey ?? 'k',
+  };
+} }));
 
 interface Notice {
   id: string;

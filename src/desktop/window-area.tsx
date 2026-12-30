@@ -66,7 +66,7 @@ function WindowFrame({ entry, area, focused, visible, stack, appProps }: {
   const [layoutOpen, setLayoutOpen] = useState(false);
 
   function start(event: PointerEvent<HTMLElement>, edge = '') {
-    if (event.button !== 0 || entry.layout !== 'floating' || !canDragWindow(event.target)) return;
+    if (event.button !== 0 || entry.layout !== 'floating' || (edge && app.nonResizable) || !canDragWindow(event.target)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = { x: event.clientX, y: event.clientY, bounds, edge };
   }
@@ -78,12 +78,14 @@ function WindowFrame({ entry, area, focused, visible, stack, appProps }: {
     const dy = event.clientY - initial.y;
     const origin = initial.bounds;
     if (initial.edge) {
+      if (app.nonResizable) return;
       state.move(entry.id, resizeWindowBounds(origin, area, app.minimum, initial.edge, dx, dy));
       return;
     }
     if (Math.hypot(dx, dy) < 5) return;
     const rect = event.currentTarget.closest('.window-area')?.getBoundingClientRect();
-    initial.preview = rect ? layoutAt(event.clientX, event.clientY, rect) : undefined;
+    const candidate = rect ? layoutAt(event.clientX, event.clientY, rect) : undefined;
+    initial.preview = app.noMaximize && candidate === 'maximized' ? undefined : candidate;
     setPreview(initial.preview);
     state.move(entry.id, dragWindowBounds(origin, area, dx, dy));
   }
@@ -95,29 +97,38 @@ function WindowFrame({ entry, area, focused, visible, stack, appProps }: {
     if (apply && target) state.layout(entry.id, target);
   }
 
-  function toggleMaximize() { state.layout(entry.id, entry.layout === 'maximized' ? 'floating' : 'maximized'); }
+  function toggleMaximize() {
+    if (app.noMaximize) return;
+    state.layout(entry.id, entry.layout === 'maximized' ? 'floating' : 'maximized');
+  }
   const Icon = app.icon;
   const Content = app.component;
   const target = preview && resolveBounds(entry, area, preview);
+  const showFullTools = (app.chromeMode ?? 'default') === 'default';
 
   return <>
     {target && visible && <div className="window-snap-preview" aria-hidden="true"
       style={{ left: target.x, top: target.y, width: target.width, height: target.height, zIndex: stack - 1 }} />}
     <Window name={app.name} bounds={bounds} stack={stack} layout={entry.layout} isFocused={focused}
-      visible={visible} reducedMotion={reduceMotion} focusWindow={() => { if (!focused) state.focus(entry.id); }}
+      visible={visible} reducedMotion={reduceMotion}
+      chromeMode={app.chromeMode} chromeColor={app.chromeColor}
+      nonResizable={app.nonResizable} noMaximize={app.noMaximize}
+      focusWindow={() => { if (!focused) state.focus(entry.id); }}
       closeWindow={() => state.close(entry.id)} minimizeWindow={() => state.minimize(entry.id)}
       maximizeWindow={toggleMaximize} startDrag={start} move={move} stop={stop} tools={<>
-          <div className="layout-picker" onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setLayoutOpen(false);
-          }} onKeyDown={(event) => { if (event.key === 'Escape') setLayoutOpen(false); }}>
-            <button type="button" className="icon-button" aria-label={'Layouts for ' + app.name} aria-expanded={layoutOpen} onClick={() => setLayoutOpen(!layoutOpen)}><LayoutGrid size={15} /></button>
-            {layoutOpen && <div className="window-layout-menu" role="group" aria-label="Snap layouts">
-              {(Object.entries(layouts) as [WindowLayout, string][]).map(([layout, label]) =>
-                <button type="button" key={layout} aria-pressed={entry.layout === layout}
-                  onClick={() => { state.layout(entry.id, layout); setLayoutOpen(false); }}>{label}</button>)}
-            </div>}
-          </div>
-          <Icon size={16} aria-hidden="true" />
+          {!app.noMaximize && (
+            <div className="layout-picker" data-open={layoutOpen ? 'true' : undefined} onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setLayoutOpen(false);
+            }} onKeyDown={(event) => { if (event.key === 'Escape') setLayoutOpen(false); }}>
+              <button type="button" className="icon-button" aria-label={'Layouts for ' + app.name} aria-expanded={layoutOpen} onClick={() => setLayoutOpen(!layoutOpen)}><LayoutGrid size={15} /></button>
+              {layoutOpen && <div className="window-layout-menu" role="group" aria-label="Snap layouts">
+                {(Object.entries(layouts) as [WindowLayout, string][]).map(([layout, label]) =>
+                  <button type="button" key={layout} aria-pressed={entry.layout === layout}
+                    onClick={() => { state.layout(entry.id, layout); setLayoutOpen(false); }}>{label}</button>)}
+              </div>}
+            </div>
+          )}
+          {showFullTools && <Icon size={16} aria-hidden="true" />}
       </>}>
       <AppErrorBoundary name={app.name}>
         <Suspense fallback={<p className="app-padding app-loading" role="status">Opening {app.name}…</p>}><Content {...appProps} /></Suspense>

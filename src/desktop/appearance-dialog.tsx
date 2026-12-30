@@ -1,15 +1,10 @@
+'use client';
+
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useState } from 'react';
 import { useAppearance } from '../system/appearance';
 import { readWallpaper, writeWallpaper } from '../system/wallpaper-storage';
-
-const wallpapers = [
-  ['prism', 'Prism'],
-  ['indigo', 'Indigo'],
-  ['golden', 'Golden'],
-  ['ridgeline', 'Ridgeline'],
-  ['graphite', 'Graphite'],
-] as const;
+import { THANAS_WALLPAPERS } from './thanas-assets';
 
 export function useCustomWallpaper() {
   const [image, setImage] = useState<Blob>();
@@ -29,7 +24,12 @@ export function useCustomWallpaper() {
   return { url, setImage };
 }
 
-export function AppearanceDialog({ open, onOpenChange, customUrl, setImage }: {
+export function AppearanceDialog({
+  open,
+  onOpenChange,
+  customUrl,
+  setImage,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   customUrl?: string;
@@ -61,30 +61,53 @@ export function AppearanceDialog({ open, onOpenChange, customUrl, setImage }: {
     }
   }
 
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="dialog-overlay" />
-      <Dialog.Content className="appearance-dialog">
-        <Dialog.Title>Appearance</Dialog.Title>
-        <Dialog.Description>Choose a desktop wallpaper.</Dialog.Description>
-        <div className="wallpaper-options" role="group" aria-label="Wallpaper">
-          {wallpapers.map(([id, label]) => <button key={id} type="button" aria-pressed={wallpaper === id} onClick={() => setWallpaper(id)}>
-            <span className={'wallpaper-preview ' + (id === 'ridgeline' ? 'ridge' : id)} /> {label}
-          </button>)}
-          {customUrl && <button type="button" aria-pressed={wallpaper === 'custom'} onClick={() => setWallpaper('custom')}>
-            <span className="wallpaper-preview" style={{ background: 'center / cover url("' + customUrl + '")' }} /> Custom
-          </button>}
-        </div>
-        <label className="wallpaper-import">Import wallpaper
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" disabled={busy}
-            onChange={(event) => {
-              void importImage(event.currentTarget.files?.[0]);
-              event.currentTarget.value = '';
-            }} />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <Dialog.Close className="done-button">Done</Dialog.Close>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>;
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="dialog-overlay" />
+        <Dialog.Content className="appearance-dialog">
+          <Dialog.Title>Wallpaper &amp; Appearance</Dialog.Title>
+          <Dialog.Description>Choose a curated ThanasOS or Strata desktop wallpaper, or import your own.</Dialog.Description>
+
+          <div className="wallpaper-options" role="group" aria-label="Wallpaper">
+            {THANAS_WALLPAPERS.map((wp) => (
+              <button
+                key={wp.id}
+                type="button"
+                aria-pressed={wallpaper === wp.id}
+                onClick={() => setWallpaper(wp.id)}
+              >
+                <span
+                  className={`wallpaper-preview ${wp.previewClass ?? ''}`}
+                  style={wp.src ? { background: `center / cover no-repeat url("${wp.src}")` } : undefined}
+                />
+                {wp.label}
+              </button>
+            ))}
+            {customUrl && (
+              <button type="button" aria-pressed={wallpaper === 'custom'} onClick={() => setWallpaper('custom')}>
+                <span className="wallpaper-preview" style={{ background: `center / cover url("${customUrl}")` }} />
+                Custom
+              </button>
+            )}
+          </div>
+
+          <label className="wallpaper-import">
+            Import wallpaper
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+              disabled={busy}
+              onChange={(event) => {
+                void importImage(event.currentTarget.files?.[0]);
+                event.currentTarget.value = '';
+              }}
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <Dialog.Close className="done-button">Done</Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
 }

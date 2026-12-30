@@ -1,7 +1,19 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-type Wallpaper = 'prism' | 'indigo' | 'golden' | 'ridgeline' | 'graphite' | 'custom';
+export type Wallpaper =
+  | 'wallpaper-mountain'
+  | 'wallpaper-tahoe'
+  | 'wallpaper-aurora'
+  | 'wallpaper-dolomites'
+  | 'wallpaper-alps'
+  | 'wallpaper-annapurna'
+  | 'prism'
+  | 'indigo'
+  | 'golden'
+  | 'ridgeline'
+  | 'graphite'
+  | 'custom';
 
 interface Appearance {
   wallpaper: Wallpaper;
@@ -11,16 +23,19 @@ interface Appearance {
 export const useAppearance = create<Appearance>()(
   persist(
     (set) => ({
-      wallpaper: 'prism',
+      wallpaper: 'wallpaper-mountain',
       setWallpaper: (wallpaper) => set({ wallpaper }),
     }),
     {
       name: 'strata-appearance',
-      version: 3,
+      version: 4,
       skipHydration: true,
       migrate: (stored, version) => {
         const previous = (stored as Partial<Appearance> | undefined)?.wallpaper;
-        return { wallpaper: version === 2 && previous && previous !== 'indigo' ? previous : 'prism' };
+        if (version >= 3 && previous && previous !== 'prism' && previous !== 'indigo') {
+          return { wallpaper: previous };
+        }
+        return { wallpaper: 'wallpaper-mountain' };
       },
     },
   ),

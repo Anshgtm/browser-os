@@ -1,0 +1,335 @@
+/**
+ * macOS / ThanasOS frosted styling for remaining Strata apps
+ * (task-manager, system-monitor, editor, clock, todo, pdf, photos,
+ * screenshots, paint, mail, weather) inside `.app-window.thanas-window`.
+ * Scoped cleanly so it supports both light and dark themes without breaking layouts.
+ */
+
+.app-window.thanas-window .app-window-body .app-padding {
+  padding: 18px 20px;
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Toolbars */
+.app-window.thanas-window .app-window-body .app-toolbar {
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.app-window.thanas-window .app-window-body .app-toolbar h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* Buttons, inputs, selects, textareas */
+.app-window.thanas-window .app-window-body .app-padding :is(button, select, input:not([type="checkbox"], [type="range"], [type="color"])) {
+  min-height: 30px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 100ms ease;
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .app-padding :is(button, select, input:not([type="checkbox"], [type="range"], [type="color"])) {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
+}
+
+.app-window.thanas-window .app-window-body .app-padding button:enabled:hover {
+  background: rgba(0, 122, 255, 0.12);
+  border-color: rgba(0, 122, 255, 0.35);
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .app-padding button:enabled:hover {
+  background: rgba(10, 132, 255, 0.22);
+  border-color: rgba(10, 132, 255, 0.45);
+}
+
+.app-window.thanas-window .app-window-body .app-padding button[type="submit"],
+.app-window.thanas-window .app-window-body .app-padding button[aria-pressed="true"] {
+  background: var(--accent, #0a84ff);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.app-window.thanas-window .app-window-body .app-padding button[type="submit"]:enabled:hover,
+.app-window.thanas-window .app-window-body .app-padding button[aria-pressed="true"]:enabled:hover {
+  filter: brightness(1.08);
+  background: var(--accent, #0a84ff);
+}
+
+.app-window.thanas-window .app-window-body .app-padding :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--accent, #0a84ff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #0a84ff) 28%, transparent);
+}
+
+.app-window.thanas-window .app-window-body .app-padding input[type="range"] {
+  accent-color: var(--accent, #0a84ff);
+}
+
+.app-window.thanas-window .app-window-body .app-padding input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent, #0a84ff);
+  border-radius: 4px;
+}
+
+.app-window.thanas-window .app-window-body .app-padding :is(textarea, .utility-form textarea, .editor-app textarea) {
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+  padding: 12px;
+  line-height: 1.55;
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .app-padding :is(textarea, .utility-form textarea, .editor-app textarea) {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f5f5f7;
+}
+
+.app-window.thanas-window .app-window-body .app-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+/* Refined macOS tables (Task Manager) */
+.app-window.thanas-window .app-window-body .app-table-scroll {
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+  overflow: auto;
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .app-table-scroll {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app-window.thanas-window .app-window-body .app-table {
+  font-size: 12.5px;
+}
+
+.app-window.thanas-window .app-window-body .app-table th {
+  padding: 8px 12px;
+  font-size: 10.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .app-table th {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.app-window.thanas-window .app-window-body .app-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .app-table td {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.app-window.thanas-window .app-window-body .app-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.app-window.thanas-window .app-window-body .app-table tr[data-selected="true"] {
+  background: color-mix(in srgb, var(--accent, #0a84ff) 18%, transparent);
+}
+
+.app-window.thanas-window .app-window-body .app-table td button {
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  min-height: 0;
+  font-weight: 550;
+}
+
+/* System Monitor metrics & usage charts */
+.app-window.thanas-window .app-window-body .metrics-list {
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.app-window.thanas-window .app-window-body .metrics-list div {
+  border-left: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .metrics-list div {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.app-window.thanas-window .app-window-body .metrics-list dt {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.app-window.thanas-window .app-window-body .metrics-list dd {
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-window.thanas-window .app-window-body .metric-title {
+  margin: 16px 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.app-window.thanas-window .app-window-body .usage-chart {
+  height: 62px;
+  padding: 8px;
+  gap: 3px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .usage-chart {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app-window.thanas-window .app-window-body .usage-chart i {
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(180deg, var(--accent, #0a84ff), color-mix(in srgb, var(--accent, #0a84ff) 55%, transparent));
+}
+
+/* Utility lists (To-Do, Mail drafts) */
+.app-window.thanas-window .app-window-body .utility-list {
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  background: rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .utility-list {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app-window.thanas-window .app-window-body .utility-list li {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .utility-list li {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+.app-window.thanas-window .app-window-body .utility-list li:last-child {
+  border-bottom: 0;
+}
+
+.app-window.thanas-window .app-window-body progress {
+  width: 100%;
+  height: 7px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  accent-color: var(--accent, #0a84ff);
+}
+
+/* Clock */
+.app-window.thanas-window .app-window-body .clock-app h2 {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 16px;
+}
+
+.app-window.thanas-window .app-window-body .clock-app output {
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 28px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  padding: 4px 0 8px;
+}
+
+/* Photos, Screenshot, Paint, PDF */
+.app-window.thanas-window .app-window-body .local-image-stage {
+  border-radius: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 10px;
+}
+
+.desktop[data-theme="dark"] .app-window.thanas-window .app-window-body .local-image-stage {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.app-window.thanas-window .app-window-body .paint-canvas {
+  border-radius: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.app-window.thanas-window .app-window-body .capture-preview {
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.app-window.thanas-window .app-window-body .pdf-app object {
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  min-height: 360px;
+}
+
+.app-window.thanas-window .app-window-body .pdf-app a {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent, #0a84ff) 14%, transparent);
+  color: var(--accent, #0a84ff);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+/* Text Editor */
+.app-window.thanas-window .app-window-body .editor-app textarea {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  min-height: 240px;
+  margin-bottom: 12px;
+}
+
+/* Weather */
+.app-window.thanas-window .app-window-body .weather-app .desktop-widget {
+  width: min(100%, 340px);
+  padding: 20px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(14, 165, 233, 0.85), rgba(37, 99, 235, 0.88));
+  color: #ffffff;
+  box-shadow: 0 16px 36px rgba(14, 116, 144, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}

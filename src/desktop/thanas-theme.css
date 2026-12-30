@@ -1,0 +1,352 @@
+/**
+ * ThanasOS design system, tokens, liquid glass materials, cursors & animations.
+ * Ported from ThanasOS src/index.css + tailwind.config.ts (commit 5a430db, MIT).
+ * Copyright (c) 2026 Thanas R. Cursors credited to ful1e5/apple_cursor.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-muted: hsl(var(--muted-hsl));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent-hsl));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --font-sans: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+}
+
+:root {
+  /* macOS Light Theme (ThanasOS HSL tokens) */
+  --background: 0 0% 100%;
+  --foreground: 0 0% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 13%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 13%;
+  --primary: 211 100% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 16% 93%;
+  --secondary-foreground: 0 0% 13%;
+  --muted-hsl: 210 16% 93%;
+  --muted-foreground: 0 0% 45%;
+  --accent-hsl: 211 100% 50%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 89%;
+  --input: 0 0% 89%;
+  --ring: 211 100% 50%;
+  --radius: 0.75rem;
+
+  /* macOS Frost & Liquid Glass Design */
+  --macos-glass: 240 20% 98% / 0.4;
+  --macos-glass-border: 240 30% 100% / 0.2;
+  --macos-window-bg: 240 10% 99% / 0.6;
+  --macos-dock-bg: 240 10% 95% / 0.3;
+  --macos-menubar-bg: 240 10% 98% / 0.5;
+  --macos-shadow: 0 0% 0% / 0.15;
+  --macos-traffic-red: 0 100% 65%;
+  --macos-traffic-yellow: 40 100% 58%;
+  --macos-traffic-green: 130 70% 50%;
+
+  /* Apple-cursor (ful1e5/apple_cursor) glove cursors. SVGs live in /public/cursors. */
+  --thanasos-cursor-default: url('/cursors/cursor.svg') 8 4, default;
+  --thanasos-cursor-pointer: url('/cursors/pointinghand.svg') 10 2, pointer;
+  --thanasos-cursor-grab: url('/cursors/openhand.svg') 14 14, grab;
+  --thanasos-cursor-grabbing: url('/cursors/closedhand.svg') 14 14, grabbing;
+  --thanasos-cursor-help: url('/cursors/help.svg') 8 4, help;
+  --thanasos-cursor-notallowed: url('/cursors/notallowed.svg') 14 14, not-allowed;
+}
+
+.dark,
+.desktop[data-theme="dark"] {
+  --background: 0 0% 13%;
+  --foreground: 0 0% 95%;
+  --card: 0 0% 18%;
+  --card-foreground: 0 0% 95%;
+  --popover: 0 0% 18%;
+  --popover-foreground: 0 0% 95%;
+  --primary: 211 100% 60%;
+  --primary-foreground: 0 0% 13%;
+  --secondary: 0 0% 24%;
+  --secondary-foreground: 0 0% 95%;
+  --muted-hsl: 0 0% 24%;
+  --muted-foreground: 0 0% 65%;
+  --accent-hsl: 211 100% 60%;
+  --accent-foreground: 0 0% 13%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 24%;
+  --input: 0 0% 24%;
+  --ring: 211 100% 60%;
+
+  /* macOS Frost & Liquid Glass Design - Dark */
+  --macos-glass: 224 30% 10% / 0.4;
+  --macos-glass-border: 224 40% 25% / 0.2;
+  --macos-window-bg: 224 20% 12% / 0.6;
+  --macos-dock-bg: 224 30% 8% / 0.3;
+  --macos-menubar-bg: 224 20% 10% / 0.5;
+  --macos-shadow: 0 0% 0% / 0.5;
+}
+
+/* Apply glove cursors on desktop viewports only */
+html:not(.is-mobile),
+html:not(.is-mobile) body,
+html:not(.is-mobile) * {
+  cursor: var(--thanasos-cursor-default);
+}
+html:not(.is-mobile) a,
+html:not(.is-mobile) a *,
+html:not(.is-mobile) button,
+html:not(.is-mobile) button *,
+html:not(.is-mobile) [role="button"],
+html:not(.is-mobile) [role="button"] *,
+html:not(.is-mobile) [role="link"],
+html:not(.is-mobile) [role="tab"],
+html:not(.is-mobile) label,
+html:not(.is-mobile) summary,
+html:not(.is-mobile) select,
+html:not(.is-mobile) .cursor-pointer,
+html:not(.is-mobile) .cursor-pointer * {
+  cursor: var(--thanasos-cursor-pointer) !important;
+}
+html:not(.is-mobile) input[type="text"],
+html:not(.is-mobile) input[type="search"],
+html:not(.is-mobile) input[type="email"],
+html:not(.is-mobile) input[type="password"],
+html:not(.is-mobile) input[type="number"],
+html:not(.is-mobile) textarea,
+html:not(.is-mobile) [contenteditable="true"] {
+  cursor: text !important;
+}
+html:not(.is-mobile) .cursor-move,
+html:not(.is-mobile) [class*="cursor-grab"] {
+  cursor: var(--thanasos-cursor-grab) !important;
+}
+html:not(.is-mobile) .cursor-grabbing,
+html:not(.is-mobile) :active.cursor-move {
+  cursor: var(--thanasos-cursor-grabbing) !important;
+}
+html:not(.is-mobile) .cursor-help { cursor: var(--thanasos-cursor-help) !important; }
+html:not(.is-mobile) .cursor-not-allowed,
+html:not(.is-mobile) [disabled],
+html:not(.is-mobile) :disabled {
+  cursor: var(--thanasos-cursor-notallowed) !important;
+}
+html:not(.is-mobile) .window-resize[data-edge="n"],
+html:not(.is-mobile) .window-resize[data-edge="s"] { cursor: ns-resize !important; }
+html:not(.is-mobile) .window-resize[data-edge="e"],
+html:not(.is-mobile) .window-resize[data-edge="w"] { cursor: ew-resize !important; }
+html:not(.is-mobile) .window-resize[data-edge="ne"],
+html:not(.is-mobile) .window-resize[data-edge="sw"] { cursor: nesw-resize !important; }
+html:not(.is-mobile) .window-resize[data-edge="nw"],
+html:not(.is-mobile) .window-resize[data-edge="se"] { cursor: nwse-resize !important; }
+
+body {
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+}
+
+.desktop {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.desktop input,
+.desktop textarea,
+.desktop [contenteditable="true"],
+.allow-select,
+.allow-select * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+/* macOS scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(var(--muted-foreground) / 0.3); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.5); }
+
+/* Enhanced Frost & Liquid Glass */
+.backdrop-blur-macos {
+  backdrop-filter: blur(80px) saturate(180%);
+  -webkit-backdrop-filter: blur(80px) saturate(180%);
+}
+.backdrop-blur-macos-heavy {
+  backdrop-filter: blur(120px) saturate(200%);
+  -webkit-backdrop-filter: blur(120px) saturate(200%);
+}
+.shadow-macos-window {
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 1px rgba(255, 255, 255, 0.1) inset;
+}
+.shadow-macos-glass {
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+}
+.liquid-glass {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.06) 50%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.15);
+}
+.liquid-glass-dark {
+  background: linear-gradient(
+    135deg,
+    rgba(20, 20, 25, 0.55) 0%,
+    rgba(20, 20, 25, 0.35) 50%,
+    rgba(20, 20, 25, 0.5) 100%
+  );
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.liquid-glass-card {
+  background: rgba(28, 28, 32, 0.55);
+  backdrop-filter: blur(50px) saturate(190%);
+  -webkit-backdrop-filter: blur(50px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.thin-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, 0.25) transparent; }
+.thin-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.thin-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.thin-scrollbar::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.22); border-radius: 8px; }
+.thin-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.4); }
+.dark .thin-scrollbar { scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+.dark .thin-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); }
+
+/* Keyframes & animations from ThanasOS */
+@keyframes fade-in {
+  0% { opacity: 0; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+@keyframes turtle-load {
+  0%   { width: 0; }
+  10%  { width: 5%; }
+  30%  { width: 25%; }
+  50%  { width: 44%; }
+  70%  { width: 72%; }
+  90%  { width: 92%; }
+  100% { width: 100%; }
+}
+.turtle-progress::after {
+  content: '';
+  display: block;
+  width: 0;
+  height: 4px;
+  background: white;
+  animation: turtle-load 3.5s linear forwards;
+}
+
+@keyframes launchpadIn {
+  0% { opacity: 0; transform: scale(1.06); backdrop-filter: blur(0px) saturate(100%); -webkit-backdrop-filter: blur(0px) saturate(100%); }
+  100% { opacity: 1; transform: scale(1); backdrop-filter: blur(60px) saturate(160%); -webkit-backdrop-filter: blur(60px) saturate(160%); }
+}
+@keyframes launchpadOut {
+  0% { opacity: 1; transform: scale(1); backdrop-filter: blur(60px) saturate(160%); -webkit-backdrop-filter: blur(60px) saturate(160%); }
+  60% { opacity: 0.5; }
+  100% { opacity: 0; transform: scale(1.04); backdrop-filter: blur(0px) saturate(100%); -webkit-backdrop-filter: blur(0px) saturate(100%); }
+}
+@keyframes launchpadItemIn {
+  0% { opacity: 0; transform: scale(0.6) translateY(20px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes launchpadItemOut {
+  0% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); filter: blur(0); }
+  100% { opacity: 0; transform: scale(0.4) translateY(40px) rotate(-4deg); filter: blur(8px); }
+}
+.launchpad-enter {
+  animation: launchpadIn 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.launchpad-exit {
+  animation: launchpadOut 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+.launchpad-item-exit {
+  animation: launchpadItemOut 0.38s cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+
+.menubar-slide {
+  transition: transform 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+  position: relative;
+  z-index: 50;
+}
+.menubar-slide-up {
+  transform: translateY(-100%);
+}
+
+@keyframes restart-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes mac-spin-fade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.mac-spinner {
+  font-size: 28px;
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+}
+.mac-spinner .blade {
+  position: absolute;
+  left: 0.4629em;
+  bottom: 0;
+  width: 0.074em;
+  height: 0.2777em;
+  border-radius: 0.5em;
+  transform-origin: center -0.2222em;
+  animation: mac-spin-fade 1s infinite linear;
+}
+
+@keyframes spotlight-pop {
+  0%   { transform: scale(0.6); opacity: 0; }
+  60%  { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .launchpad-enter,
+  .launchpad-exit,
+  .launchpad-item-exit,
+  .menubar-slide {
+    animation: none !important;
+    transition: none !important;
+  }
+}

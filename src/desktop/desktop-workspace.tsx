@@ -1,15 +1,19 @@
+'use client';
+
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { applications, isCoreApp, type CoreAppId } from '../system/applications';
-import { useWindows } from '../system/windows';
-import { FileText, Folder } from 'lucide-react';
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useDesktop, type ItemKind } from '../system/desktop-state';
+import { useSystemPreferences } from '../system/preferences';
+import { useWindows } from '../system/windows';
 import { CommandMenu, type MenuAction, type MenuPosition } from './command-menu';
 import { DesktopWidgets } from './desktop-widgets';
 import { ItemDialog } from './item-dialog';
+import { ThanasAppIcon } from './thanas-app-icon';
+import { THANAS_DOCUMENT_ICON, THANAS_FOLDER_ICON } from './thanas-assets';
 import { ThanasMenuBar, useFocusedApplication } from './thanas-menu-bar';
 
-type Menu = 'Strata' | 'File' | 'Edit' | 'View' | 'Window' | 'Desktop' | 'Item';
-const menus = ['Strata', 'File', 'Edit', 'View', 'Window'] as const;
+type Menu = 'Strata' | 'File' | 'Edit' | 'View' | 'Window' | 'Help' | 'Desktop' | 'Item';
+const menus = ['Strata', 'File', 'Edit', 'View', 'Window', 'Help'] as const;
 const widgets = ['calendar', 'weather', 'system'] as const;
 const sizes = ['small', 'medium', 'large'] as const;
 const sorts = ['manual', 'name', 'type', 'date'] as const;
@@ -23,12 +27,45 @@ interface WorkspaceProps {
   showLauncher: () => void;
   showMission: () => void;
   pauseDesktop: () => void;
-  alerts: ReactNode;
+  sleepDesktop: () => void;
+  restartDesktop: () => void;
+  showShortcuts: () => void;
+  showHelp: () => void;
+  onSpotlight: () => void;
+  onControlCenter: () => void;
+  onNotifications: () => void;
+  onOpenSettings: () => void;
+  controlCenterOpen: boolean;
+  notificationOpen: boolean;
+  noticeCount: number;
+  alerts?: ReactNode;
   renderShell: (surfaces: { menuBar: ReactNode; desktopItems: ReactNode }) => ReactNode;
 }
 
-export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearance, showLauncher, showMission, pauseDesktop, alerts, renderShell }: WorkspaceProps) {
+export function DesktopWorkspace({
+  filesOpen,
+  showFiles,
+  hideFiles,
+  showAppearance,
+  showLauncher,
+  showMission,
+  pauseDesktop,
+  sleepDesktop,
+  restartDesktop,
+  showShortcuts,
+  showHelp,
+  onSpotlight,
+  onControlCenter,
+  onNotifications,
+  onOpenSettings,
+  controlCenterOpen,
+  notificationOpen,
+  noticeCount,
+  alerts,
+  renderShell,
+}: WorkspaceProps) {
   const desktop = useDesktop();
+  const prefs = useSystemPreferences();
   const { focusedWindow, focusedApp } = useFocusedApplication();
   const { items, sort, iconSize, iconsVisible, update } = desktop;
   const [selected, setSelected] = useState<string[]>([]);
@@ -37,12 +74,15 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
   const [dialog, setDialog] = useState<{ id: string; rename: boolean }>();
   const [menu, setMenu] = useState<{ name: Menu; position: MenuPosition }>();
   const [message, setMessage] = useState('');
+
   const rootItems = items.filter(({ parent }) => parent === null);
-  if (sort !== 'manual') rootItems.sort((first, second) => {
-    if (sort === 'date') return second.modified - first.modified || first.name.localeCompare(second.name);
-    if (sort === 'type' && first.kind !== second.kind) return first.kind.localeCompare(second.kind);
-    return first.name.localeCompare(second.name, undefined, { numeric: true });
-  });
+  if (sort !== 'manual') {
+    rootItems.sort((first, second) => {
+      if (sort === 'date') return second.modified - first.modified || first.name.localeCompare(second.name);
+      if (sort === 'type' && first.kind !== second.kind) return first.kind.localeCompare(second.kind);
+      return first.name.localeCompare(second.name, undefined, { numeric: true });
+    });
+  }
   const target = dialog && items.find(({ id }) => id === dialog.id);
   const count = selected.length;
 
@@ -83,6 +123,7 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
     setAnchor(undefined);
     setMessage('Desktop refreshed.');
   }
+
   const fileActions: MenuAction[] = [
     { label: 'New folder', run: () => create('folder') },
     { label: 'New text file', run: () => create('text') },
@@ -100,29 +141,38 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
       if (iconsVisible) setSelected([]);
       update({ iconsVisible: !iconsVisible });
     } },
+    { label: 'Show app shortcuts rail', checked: desktop.showAppRail, run: () => update({ showAppRail: !desktop.showAppRail }) },
     ...sizes.map((size) => ({ label: size[0].toUpperCase() + size.slice(1) + ' icons', checked: iconSize === size, run: () => update({ iconSize: size }) })),
     ...sorts.map((mode) => ({ label: mode === 'manual' ? 'Manual grid order' : 'Sort by ' + mode, checked: sort === mode, run: () => update({ sort: mode }) })),
-    ...widgets.map((widget) => ({ label: widget[0].toUpperCase() + widget.slice(1) + ' widget', checked: desktop.widgets.includes(widget), run: () => {
-      update({ widgets: desktop.widgets.includes(widget) ? desktop.widgets.filter((value) => value !== widget) : [...desktop.widgets, widget] });
-    } })),
+    ...widgets.map((widget) => ({
+      label: widget[0].toUpperCase() + widget.slice(1) + ' widget',
+      checked: desktop.widgets.includes(widget),
+      run: () => {
+        update({ widgets: desktop.widgets.includes(widget) ? desktop.widgets.filter((value) => value !== widget) : [...desktop.widgets, widget] });
+      },
+    })),
+    {
+      label: 'Show Turtle Logo',
+      checked: prefs.showTurtleLogo,
+      run: () => prefs.update({ showTurtleLogo: !prefs.showTurtleLogo }),
+    },
   ];
+
   const registered = Object.keys(applications).filter(isCoreApp).filter((id) => !desktop.removedApps.includes(id));
-  const togglePin = (app: CoreAppId) => update({
-    dockApps: desktop.dockApps.includes(app) ? desktop.dockApps.filter((value) => value !== app) : [...desktop.dockApps, app],
-  });
+
   const appActions: Record<Menu, MenuAction[]> = {
     Strata: [
-      { label: 'Pause desktop', run: pauseDesktop },
-      { label: 'Applications…', run: showLauncher },
-      ...registered.map((app) => ({ label: 'Open ' + applications[app].name, run: () => useWindows.getState().launch(app) })),
-      { label: 'Appearance…', run: showAppearance },
+      { label: 'About Strata Desktop', run: onOpenSettings },
+      { label: 'System Settings…', run: onOpenSettings },
+      { label: 'App Store', run: () => useWindows.getState().launch('app-store') },
+      { label: 'Launchpad…', run: showLauncher },
+      { label: 'Wallpaper & Appearance…', run: showAppearance },
       ...dockPositions.map((side) => ({ label: 'Dock: ' + side, checked: desktop.dockSide === side, run: () => update({ dockSide: side }) })),
       { label: 'Auto-hide Dock', checked: desktop.dockAutoHide, run: () => update({ dockAutoHide: !desktop.dockAutoHide }) },
-      ...registered.map((app) => ({
-        label: 'Pin ' + applications[app].name + ' to Dock',
-        checked: desktop.dockApps.includes(app),
-        run: () => togglePin(app),
-      })),
+      { label: 'Use Turtle Menu Logo', checked: prefs.showTurtleLogo, run: () => prefs.update({ showTurtleLogo: !prefs.showTurtleLogo }) },
+      { label: 'Sleep', run: sleepDesktop },
+      { label: 'Restart…', run: restartDesktop },
+      { label: 'Lock Screen', run: pauseDesktop },
     ],
     File: fileActions,
     Edit: editActions,
@@ -133,8 +183,8 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
         if (focusedWindow) useWindows.getState().minimize(focusedWindow.id);
       } },
       { label: focusedWindow?.layout === 'maximized' ? 'Restore active window' : 'Maximize active window',
-        disabled: !focusedWindow, run: () => {
-          if (focusedWindow) useWindows.getState().layout(focusedWindow.id, focusedWindow.layout === 'maximized' ? 'floating' : 'maximized');
+        disabled: !focusedWindow || Boolean(focusedApp?.noMaximize), run: () => {
+          if (focusedWindow && !focusedApp?.noMaximize) useWindows.getState().layout(focusedWindow.id, focusedWindow.layout === 'maximized' ? 'floating' : 'maximized');
         } },
       { label: 'Close active window', disabled: !focusedWindow, run: () => {
         if (focusedWindow) useWindows.getState().close(focusedWindow.id);
@@ -143,10 +193,23 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
       { label: 'Show Files', disabled: filesOpen, run: showFiles },
       { label: 'Close Files', disabled: !filesOpen, run: hideFiles },
     ],
-    Desktop: [...fileActions.slice(0, 2), editActions[2], editActions[3], { label: 'Refresh desktop', run: () => void refresh() }, { label: 'Change wallpaper…', run: showAppearance }, ...viewActions],
+    Help: [
+      { label: 'Strata Desktop Help', run: showHelp },
+      { label: 'Keyboard Shortcuts', run: showShortcuts },
+      { label: 'Open Spotlight', run: onSpotlight },
+    ],
+    Desktop: [
+      ...fileActions.slice(0, 2),
+      editActions[2],
+      editActions[3],
+      { label: 'Refresh desktop', run: () => void refresh() },
+      { label: 'Change wallpaper…', run: showAppearance },
+      ...viewActions,
+    ],
     Item: [
       { label: 'Open', disabled: count !== 1, run: () => setDialog({ id: selected[0], rename: false }) },
-      ...editActions.slice(0, 2), ...fileActions.slice(2),
+      ...editActions.slice(0, 2),
+      ...fileActions.slice(2),
     ],
   };
 
@@ -158,19 +221,42 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
     setMenu({ name: id ? 'Item' : 'Desktop', position: { x: event.clientX, y: event.clientY } });
   }
 
-  const menuBar = (
-    <ThanasMenuBar menus={menus} activeMenu={menu?.name} appName={focusedApp?.name}
-      status={alerts} onAppearance={showAppearance} onMenu={(name, event) => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        setMenu({ name, position: { x: rect.left, y: rect.bottom + 4 } });
-      }} />
-  );
-  const desktopItems = (
+  const shortcutIconSize = iconSize === 'small' ? 38 : iconSize === 'large' ? 58 : 48;
 
-    <section className="desktop-surface" aria-label="Desktop items" tabIndex={0}
+  const menuBar = (
+    <ThanasMenuBar
+      menus={menus}
+      activeMenu={menu?.name}
+      appName={focusedApp?.name ?? 'Finder'}
+      status={alerts}
+      onCloseMenu={() => setMenu(undefined)}
+      onSpotlightClick={onSpotlight}
+      onControlCenterClick={onControlCenter}
+      onNotificationClick={onNotifications}
+      onOpenSettings={onOpenSettings}
+      controlCenterOpen={controlCenterOpen}
+      notificationOpen={notificationOpen}
+      noticeCount={noticeCount}
+      onAppearance={showAppearance}
+      onMenu={(name, event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setMenu({ name, position: { x: rect.left, y: 28 } });
+      }}
+    />
+  );
+
+  const desktopItems = (
+    <section
+      className="desktop-surface"
+      aria-label="Desktop items"
+      tabIndex={0}
       onClick={(event) => { if (event.target === event.currentTarget) { setSelected([]); setAnchor(undefined); } }}
       onContextMenu={(event) => context(event)}
-      onDragOver={(event) => { if (event.dataTransfer.types.some((type) => type === 'application/x-strata-item' || type === 'application/x-strata-dock-pinned')) event.preventDefault(); }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.some((type) => type === 'application/x-strata-item' || type === 'application/x-strata-dock-pinned')) {
+          event.preventDefault();
+        }
+      }}
       onDrop={(event) => {
         const app = event.dataTransfer.getData('application/x-strata-dock-pinned');
         if (app) {
@@ -184,9 +270,9 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
       onKeyDown={(event) => {
         if (event.defaultPrevented || event.altKey) return;
         const modifier = event.ctrlKey || event.metaKey;
-        const commands: Record<string, () => void> = modifier ?
-          { a: selectAll, c: () => copy(false), x: () => copy(true), v: paste } :
-          { Delete: remove, F2: rename, Escape: () => setSelected([]) };
+        const commands: Record<string, () => void> = modifier
+          ? { a: selectAll, c: () => copy(false), x: () => copy(true), v: paste }
+          : { Delete: remove, F2: rename, Escape: () => setSelected([]) };
         const action = commands[modifier ? event.key.toLowerCase() : event.key];
         if (action) { event.preventDefault(); action(); }
         if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
@@ -196,60 +282,95 @@ export function DesktopWorkspace({ filesOpen, showFiles, hideFiles, showAppearan
           if (id && !selected.includes(id)) setSelected([id]);
           setMenu({ name: id ? 'Item' : 'Desktop', position: { x: rect.left + 8, y: rect.top + 8 } });
         }
-      }}>
+      }}
+    >
       <div className="desktop-layout">
-        {iconsVisible && <nav className="desktop-grid desktop-app-rail" data-size={iconSize} aria-label="Desktop applications">
-          {registered.map((id) => {
-            const app = applications[id];
-            return <button key={id} type="button" className="desktop-item desktop-app-shortcut"
-              data-category={app.category} title={app.name} draggable
-              onClick={() => useWindows.getState().launch(id)}
-              onDragStart={(event) => event.dataTransfer.setData('application/x-strata-dock', id)}>
-              <span className="desktop-app-icon"><app.icon aria-hidden="true" /></span>
-              <span>{app.name}</span>
-            </button>;
-          })}
-        </nav>}
         <div className="desktop-content">
-        {iconsVisible && <div className="desktop-grid" data-size={iconSize}>
-          {rootItems.map(({ id, name, kind }) => {
-            const Icon = kind === 'folder' ? Folder : FileText;
-            return <button key={id} type="button" className="desktop-item" data-item={id} draggable title={name}
-              aria-pressed={selected.includes(id)} data-cut={clipboard?.cut && clipboard.ids.includes(id)}
-              onClick={(event) => {
-                if (event.shiftKey && anchor) {
-                  const first = rootItems.findIndex((item) => item.id === anchor);
-                  const last = rootItems.findIndex((item) => item.id === id);
-                  setSelected(first < 0 ? [id] : rootItems.slice(Math.min(first, last), Math.max(first, last) + 1).map((item) => item.id));
-                } else {
-                  setSelected(event.ctrlKey || event.metaKey ? (selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id]) : [id]);
-                  setAnchor(id);
-                }
-                if (event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey) setDialog({ id, rename: false });
-              }}
-              onDoubleClick={() => setDialog({ id, rename: false })}
-              onContextMenu={(event) => context(event, id)}
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('application/x-strata-item', id);
-              }}
-              onDrop={(event) => {
-                const source = event.dataTransfer.getData('application/x-strata-item');
-                if (source) { event.preventDefault(); event.stopPropagation(); desktop.reorder(source, id); }
-              }}>
-              <Icon aria-hidden="true" /><span>{name}</span>
-            </button>;
-          })}
-        </div>}
-        <DesktopWidgets />
+          <DesktopWidgets />
+          {iconsVisible && rootItems.length > 0 && (
+            <div className="desktop-grid" data-size={iconSize}>
+              {rootItems.map(({ id, name, kind }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="desktop-item"
+                  data-item={id}
+                  draggable
+                  title={name}
+                  aria-pressed={selected.includes(id)}
+                  data-cut={clipboard?.cut && clipboard.ids.includes(id)}
+                  onClick={(event) => {
+                    if (event.shiftKey && anchor) {
+                      const first = rootItems.findIndex((item) => item.id === anchor);
+                      const last = rootItems.findIndex((item) => item.id === id);
+                      setSelected(first < 0 ? [id] : rootItems.slice(Math.min(first, last), Math.max(first, last) + 1).map((item) => item.id));
+                    } else {
+                      setSelected(event.ctrlKey || event.metaKey ? (selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id]) : [id]);
+                      setAnchor(id);
+                    }
+                    if (event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey) setDialog({ id, rename: false });
+                  }}
+                  onDoubleClick={() => setDialog({ id, rename: false })}
+                  onContextMenu={(event) => context(event, id)}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('application/x-strata-item', id);
+                  }}
+                  onDrop={(event) => {
+                    const source = event.dataTransfer.getData('application/x-strata-item');
+                    if (source) { event.preventDefault(); event.stopPropagation(); desktop.reorder(source, id); }
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={kind === 'folder' ? THANAS_FOLDER_ICON : THANAS_DOCUMENT_ICON}
+                    alt=""
+                    style={{ width: shortcutIconSize, height: shortcutIconSize, objectFit: 'contain' }}
+                    draggable={false}
+                  />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+
+        {iconsVisible && desktop.showAppRail && (
+          <nav className="desktop-grid desktop-app-rail" data-size={iconSize} aria-label="Desktop applications">
+            {registered.map((id) => {
+              const app = applications[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="desktop-item desktop-app-shortcut"
+                  data-category={app.category}
+                  title={app.name}
+                  draggable
+                  onClick={() => useWindows.getState().launch(id)}
+                  onDragStart={(event) => event.dataTransfer.setData('application/x-strata-dock', id)}
+                >
+                  <span className="desktop-app-icon">
+                    <ThanasAppIcon appId={id} size={shortcutIconSize} />
+                  </span>
+                  <span>{app.name}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </section>
   );
-  return <>
-    {renderShell({ menuBar, desktopItems })}
-    <span role="status" className="sr-only">{message}</span>
-    {menu && <CommandMenu position={menu.position} actions={appActions[menu.name]} close={() => setMenu(undefined)} />}
-    {target && dialog && <ItemDialog key={target.id + dialog.rename} item={target} rename={dialog.rename} close={() => setDialog(undefined)} />}
-  </>;
+
+  return (
+    <>
+      {renderShell({ menuBar, desktopItems })}
+      <span role="status" className="sr-only">{message}</span>
+      {menu && <CommandMenu position={menu.position} actions={appActions[menu.name]} close={() => setMenu(undefined)} />}
+      {target && dialog && (
+        <ItemDialog key={target.id + dialog.rename} item={target} rename={dialog.rename} close={() => setDialog(undefined)} />
+      )}
+    </>
+  );
 }

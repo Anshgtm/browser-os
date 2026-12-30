@@ -36,11 +36,17 @@ interface RegisteredApp extends Omit<Application, 'category'>, CatalogApp {
   description: string;
   size: readonly [number, number];
   minimum: readonly [number, number];
+  chromeMode?: 'default' | 'transparent' | 'integrated';
+  chromeColor?: string;
+  nonResizable?: boolean;
+  noMaximize?: boolean;
   component: ComponentType<AppProps>;
 }
 
-function optionalApp(app: Omit<RegisteredApp, 'size' | 'minimum' | 'instances' | 'version'>): RegisteredApp {
-  return { ...app, optional: true, size: [660, 474], minimum: [300, 240], instances: 'single', version: '1.0.0' };
+function optionalApp(
+  app: Omit<RegisteredApp, 'size' | 'minimum' | 'instances' | 'version'> & Partial<Pick<RegisteredApp, 'size' | 'minimum'>>,
+): RegisteredApp {
+  return { optional: true, size: [660, 474], minimum: [300, 240], instances: 'single', version: '1.0.0', ...app };
 }
 
 export const applications: Record<CoreAppId, RegisteredApp> = {
@@ -53,13 +59,13 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
   settings: {
     id: 'settings', name: 'Settings', category: 'system', instances: 'single', version: '1.0.0',
     description: 'Manage Strata preferences, apps and storage.', icon: Settings,
-    size: [625, 520], minimum: [330, 240],
+    size: [920, 680], minimum: [330, 240], chromeMode: 'integrated',
     component: lazy(() => import('../apps/settings')),
   },
   terminal: {
     id: 'terminal', name: 'Terminal', category: 'system', instances: 'multiple', version: '1.0.0',
     description: 'Work with virtual desktop files using local commands.', icon: Terminal,
-    size: [655, 405], minimum: [300, 210],
+    size: [655, 405], minimum: [300, 210], chromeMode: 'transparent', chromeColor: '#1d1f21',
     component: lazy(() => import('../apps/terminal')),
   },
   'system-monitor': {
@@ -71,19 +77,19 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
   'app-store': {
     id: 'app-store', name: 'App Store', category: 'system', instances: 'single', version: '1.0.0',
     description: 'Manage the apps available on this desktop.', icon: Store,
-    size: [670, 500], minimum: [300, 230],
+    size: [980, 660], minimum: [300, 230], chromeMode: 'integrated',
     component: lazy(() => import('../apps/app-store')),
   },
   files: {
     id: 'files', name: 'Files', category: 'system', instances: 'single', version: '1.0.0',
     description: 'Browse desktop documents and bundled samples.', icon: Folder,
-    size: [880, 465], minimum: [330, 235], accepts: ['text/plain', 'image/png'],
+    size: [880, 465], minimum: [330, 235], accepts: ['text/plain', 'image/png'], chromeMode: 'integrated',
     component: lazy(() => import('../desktop/files-window')),
   },
   notes: {
     id: 'notes', name: 'Notes', category: 'productivity', instances: 'single', version: '1.0.0', optional: true,
     description: 'Write, search, and save notes to Files.', icon: NotebookPen,
-    size: [655, 435], minimum: [310, 240], accepts: ['text/plain'],
+    size: [655, 435], minimum: [310, 240], accepts: ['text/plain'], chromeMode: 'integrated',
     component: lazy(() => import('../apps/notes')),
   },
   editor: optionalApp({
@@ -93,13 +99,13 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
   }),
   calendar: optionalApp({
     id: 'calendar', name: 'Calendar', category: 'productivity', icon: CalendarDays,
-    description: 'Create events on a monthly calendar.',
+    description: 'Create events on a monthly calendar.', chromeMode: 'integrated',
     component: lazy(() => import('../apps/calendar')),
   }),
   calculator: {
     id: 'calculator', name: 'Calculator', category: 'productivity', instances: 'single', version: '1.0.0', optional: true,
     description: 'Calculate with a keyboard or keypad and revisit results.', icon: Calculator,
-    size: [370, 495], minimum: [290, 280],
+    size: [300, 520], minimum: [280, 480], chromeMode: 'integrated', nonResizable: true, noMaximize: true,
     component: lazy(() => import('../apps/calculator')),
   },
   clock: optionalApp({
@@ -125,6 +131,7 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
   music: optionalApp({
     id: 'music', name: 'Music', category: 'media', icon: Music2,
     description: 'Play a queue of local audio files.',
+    size: [980, 660], chromeMode: 'integrated',
     component: lazy(() => import('../apps/media-player').then((module) => ({ default: module.Music }))),
   }),
   video: optionalApp({
@@ -145,6 +152,7 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
   browser: optionalApp({
     id: 'browser', name: 'Browser', category: 'internet', icon: Globe,
     description: 'Open web addresses and keep bookmarks and history.',
+    size: [1060, 700], chromeMode: 'integrated',
     component: lazy(() => import('../apps/browser')),
   }),
   weather: optionalApp({
@@ -160,6 +168,7 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
   contacts: optionalApp({
     id: 'contacts', name: 'Contacts', category: 'internet', icon: Contact,
     description: 'Manage and search a local address book.',
+    size: [840, 600], chromeMode: 'integrated',
     component: lazy(() => import('../apps/contacts')),
   }),
 };

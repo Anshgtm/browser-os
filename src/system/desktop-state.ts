@@ -21,13 +21,14 @@ interface DesktopState {
   sort: Sort;
   iconSize: IconSize;
   iconsVisible: boolean;
+  showAppRail: boolean;
   widgets: Widget[];
   dockSide: 'bottom' | 'left' | 'right';
   dockAutoHide: boolean;
   dockApps: CoreAppId[];
   launcherOrder: CoreAppId[];
   removedApps: CoreAppId[];
-  update: (preferences: Partial<Pick<DesktopState, 'sort' | 'iconSize' | 'iconsVisible' | 'widgets' | 'dockSide' | 'dockAutoHide' | 'dockApps' | 'launcherOrder' | 'removedApps'>>) => void;
+  update: (preferences: Partial<Pick<DesktopState, 'sort' | 'iconSize' | 'iconsVisible' | 'showAppRail' | 'widgets' | 'dockSide' | 'dockAutoHide' | 'dockApps' | 'launcherOrder' | 'removedApps'>>) => void;
   add: (kind: ItemKind, parent: string | null, name?: string, text?: string) => string;
   edit: (id: string, changes: Partial<Pick<DesktopItem, 'name' | 'text'>>) => void;
   remove: (ids: string[]) => void;
@@ -60,15 +61,33 @@ function descendants(items: DesktopItem[], ids: string[]) {
   return result;
 }
 
+const DEFAULT_WIDGETS: Widget[] = ['weather', 'calendar', 'system'];
+const DEFAULT_DOCK_APPS: CoreAppId[] = [
+  'files',
+  'terminal',
+  'system-monitor',
+  'notes',
+  'weather',
+  'calendar',
+  'editor',
+  'browser',
+  'music',
+  'contacts',
+  'calculator',
+  'app-store',
+  'settings',
+];
+
 export const useDesktop = create<DesktopState>()(persist((set, get) => ({
   items: [],
   sort: 'manual',
   iconSize: 'medium',
   iconsVisible: true,
-  widgets: [],
+  showAppRail: false,
+  widgets: DEFAULT_WIDGETS,
   dockSide: 'bottom',
   dockAutoHide: false,
-  dockApps: ['files', 'settings', 'terminal', 'task-manager', 'system-monitor'],
+  dockApps: DEFAULT_DOCK_APPS,
   launcherOrder: [],
   removedApps: [],
   update: (preferences) => set(preferences),
@@ -123,14 +142,22 @@ export const useDesktop = create<DesktopState>()(persist((set, get) => ({
   }),
 }), {
   name: 'strata-desktop',
-  version: 2,
+  version: 3,
   skipHydration: true,
-  migrate: (stored) => {
-    const previous = stored as Omit<Partial<DesktopState>, 'dockApps'> & { dockApps?: ('files' | 'appearance')[] };
+  migrate: (stored, version) => {
+    const previous = stored as (Omit<Partial<DesktopState>, 'dockApps'> & { dockApps?: (CoreAppId | 'appearance')[] }) | undefined;
+    const mappedDock = (previous?.dockApps ?? []).map((app) => (app === 'appearance' ? 'settings' : app)) as CoreAppId[];
+    const mergedDock = version < 3
+      ? Array.from(new Set([...DEFAULT_DOCK_APPS, ...mappedDock]))
+      : (mappedDock.length ? mappedDock : DEFAULT_DOCK_APPS);
+    const nextWidgets = version < 3
+      ? (previous?.widgets && previous.widgets.length > 0 ? previous.widgets : DEFAULT_WIDGETS)
+      : (previous?.widgets ?? DEFAULT_WIDGETS);
     return {
       ...previous,
-      dockApps: [...(previous?.dockApps ?? ['files', 'appearance']).map((app) => app === 'appearance' ? 'settings' : app),
-        'terminal', 'task-manager', 'system-monitor'],
+      showAppRail: previous?.showAppRail ?? false,
+      widgets: nextWidgets,
+      dockApps: mergedDock,
     };
   },
 }));
