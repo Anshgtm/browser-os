@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { GripVertical, LayoutGrid, MoreHorizontal, Network, Pin, Search, X } from 'lucide-react';
+import { LayoutGrid, MoreHorizontal, Network, Pin, Search, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { applicationCategories, applications, isCoreApp, type AppCategory, type CoreAppId } from '../system/applications';
 import { setAppInstalled } from '../system/app-installation';
@@ -7,6 +7,7 @@ import { useDesktop } from '../system/desktop-state';
 import { useWindows } from '../system/windows';
 import { CommandMenu, type MenuPosition } from './command-menu';
 import { EcosystemDiagram } from './ecosystem-diagram';
+import styles from './application-launcher.module.css';
 
 const dragType = 'application/x-strata-launcher';
 const categories = Object.entries(applicationCategories) as [AppCategory, string][];
@@ -66,7 +67,7 @@ export function ApplicationLauncher({ open, onOpenChange }: {
   return <Dialog.Root open={open} onOpenChange={(next) => { if (!next) close(); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="dialog-overlay launcher-overlay" />
-      <Dialog.Content className="launcher-dialog"
+      <Dialog.Content className={`launcher-dialog ${styles.launchpad}`}
         onOpenAutoFocus={(event) => { event.preventDefault(); search.current?.focus(); }}
         onEscapeKeyDown={(event) => {
           if (menu) { event.preventDefault(); setMenu(undefined); }
@@ -104,9 +105,11 @@ export function ApplicationLauncher({ open, onOpenChange }: {
           {view === 'diagram' ? <EcosystemDiagram removed={removedApps} /> :
             results.length ? sections.map(([label, ids]) => ids.length > 0 && <section key={label} className="launcher-section" aria-label={label}>
               <h3>{label}</h3>
-              <ul className="launcher-app-grid">{ids.map((id) => {
+              <ul className="launcher-app-grid">{ids.map((id, index) => {
                 const app = applications[id];
+                // Staggered icon entry adapted from ThanasOS LaunchpadApp.tsx (MIT).
                 return <li key={id} data-category={app.category} data-drop-target={over === id} draggable={canReorder}
+                  style={{ animationDelay: `${index * 18}ms` }}
                   onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = 'move';
                     event.dataTransfer.setData(dragType, id);
@@ -127,10 +130,9 @@ export function ApplicationLauncher({ open, onOpenChange }: {
                     event.preventDefault();
                     setMenu({ app: id, position: { x: event.clientX, y: event.clientY } });
                   }}>
-                  <button type="button" className="launcher-app" onClick={() => launch(id)}>
+                  <button type="button" className="launcher-app" aria-label={app.name} aria-describedby={'launcher-app-description-' + id} title={app.description} onClick={() => launch(id)}>
                     <span className="launcher-app-icon"><app.icon size={22} aria-hidden="true" /></span>
-                    <span><strong>{app.name}{dockApps.includes(id) && <Pin size={11} aria-label="Pinned" />}</strong><small>{app.description}</small></span>
-                    {canReorder && <GripVertical size={14} className="launcher-grip" aria-hidden="true" />}
+                    <span><strong>{app.name}{dockApps.includes(id) && <Pin size={11} aria-hidden="true" />}</strong><small id={'launcher-app-description-' + id} className="sr-only">{app.description}</small></span>
                   </button>
                   <button type="button" className="launcher-app-menu" aria-label={'Options for ' + app.name} aria-haspopup="menu"
                     aria-expanded={menu?.app === id} onClick={(event) => {

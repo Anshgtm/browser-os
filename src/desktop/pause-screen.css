@@ -1,0 +1,27 @@
+.strata-pause-screen {
+  position: fixed;
+  z-index: 12;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: start;
+  gap: clamp(20px, 6vh, 68px);
+  padding: clamp(26px, 9vw, 140px);
+  background: inherit;
+  color: #f7f3e9;
+  isolation: isolate;
+  overflow: hidden;
+}
+.strata-pause-screen::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background: linear-gradient(100deg, #161922d9, #16192266 54%, #16192220);
+}
+.pause-wordmark { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 680; }
+.pause-clock { align-self: center; text-shadow: 0 2px 14px #12152270; }
+.pause-clock > div { font-size: clamp(13px, 2vw, 23px); }
+.pause-clock time { display: block; font-size: clamp(48px, 11vw, 145px); line-height: 1.06; font-weight: 330; letter-spacing: -.055em; }
+.strata-pause-screen button { display: inline-flex; align-items: center; gap: 13px; padding: 11px 15px; border: 1px solid #ffffff74; border-radius: 7px; background: #252d3edb; font-weight: 620; }
+.strata-pause-screen button:hover { background: #3b4762; }

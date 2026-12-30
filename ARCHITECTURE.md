@@ -66,3 +66,36 @@ Strata already provides the desktop shell, dock, menus, wallpaper controls, widg
 The registry describes the complete product map, including planned entries. Runnable entries also declare a lazy window component and window policy. The diagram reads the full registry. The launcher, Start, Spotlight, Dock and Task Manager resolve titles and icons through the same registry and expose only appropriate actions. Optional runnable apps can be removed from the installed list and restored in App Store. Uninstall closes that app's windows and unpins it while retaining its user data.
 
 All 22 catalog entries now have a working initial implementation. Advanced features such as provider-backed Mail, native device monitoring, motion capture without a browser prompt, and arbitrary web embedding remain outside the current browser app. Individual apps expose the browser capabilities they actually use.
+
+## Reference integration audit
+
+| Reference | Source and license | Integration decision |
+| --- | --- | --- |
+| [react-ui-os](https://github.com/saschb2b/react-ui-os/tree/36642e5) | MIT. Desktop package is a private workspace package with React 19 peers. Dock and Mission Control call its own core window provider, theme/app context and workspace helpers. | Adapt the standalone Show Desktop planner under MIT. Integrate workspace overview, window geometry and dock actions directly against Strata's registries and selectors. |
+| [ThanasOS](https://github.com/Thanas-R/thanas-os/tree/5a430db) | MIT. Vite, React 18, context-driven desktop and menus, Motion, and a wider Radix stack. Dock and lock screen depend on its own icon assets, context and animation settings. | Use restrained material layers, grouped status controls and wallpaper-led composition as design references. Retain Strata's icons, brand and local settings. |
+| [AspectOS](https://github.com/wdzierson/aspect-os/tree/99c0e09) | MIT per README and package manifests. Headless core, UI, theme and VFS are separate packages. Core uses Zustand 5 and UI declares React 18 peers. | Keep operations and state in Strata's existing system modules and subscribe from independent UI surfaces. No additional OS store, VFS, or React peer dependency. |
+
+Integration sequence: first update shell surfaces and shared tokens; extend the existing window store with persistent workspace definitions and active-workspace selectors; add window layout and resize affordances; apply shared chrome to the application ecosystem; validate keyboard, state retention and narrow viewports. The existing window area, registry, Files store, and app implementations remain the integration points.
+
+The ThanasOS integration also incorporates MIT-licensed desktop interaction source. The dock adapts its cosine magnification, the launcher adapts Launchpad grid motion, and the wallpaper-led pause view adapts the lock-screen transition and date/time presentation. It uses the existing wallpaper and does not suspend or remount application windows. It is an interface pause rather than an authentication boundary. Source attribution and license terms are in THIRD_PARTY_NOTICES.md.
+
+## ThanasOS source integration map
+
+Inspected ThanasOS commit `5a430db` and the existing Strata source before this integration. ThanasOS uses Vite 5, React 18, Tailwind 3, Framer Motion, and a React context. Strata uses Next.js 16, React 19, Tailwind 4, Motion, and Zustand. No package changes are required for these ports.
+
+| Upstream surface | Dependency boundary | Strata integration |
+| --- | --- | --- |
+| Desktop, Window, MenuBar | MacOSContext owns window records, lifecycle callbacks, settings, ordering and the app registry. Desktop also loads widgets and static wallpaper imports. Window assumes fixed viewport chrome and an app-specific scale. | Adapt Desktop shortcut and link handlers, Window drag and resize calculations, and MenuBar focus and charging logic. Preserve the single Strata window store, workspace state, snapping, and original chrome. |
+| Dock, Launchpad | MacOSContext, bundled icon map, app IDs and motion | Reuse dock magnification and the Launchpad grid and stagger. Resolve icons and run commands through Strata. |
+| Spotlight | Local search index, portfolio content, bookmarks, and a DOM dispatch event | Reuse the ranker with registry and virtual-file records. Use Strata's existing file-reveal and launch APIs. |
+| Control Center, Notification Center | Settings and Now Playing state; Motion; notification demo records | Keep real preferences and notifications. Reuse the notification lifecycle animation with local events. |
+| LockScreen, WelcomeScreen | Wallpaper preloader, Apple Hello effect, fullscreen transition, and demo boot flow | Reuse the existing pause surface transition against the active Strata wallpaper. |
+| Settings, widgets, tokens, assets | Context preferences, wallpaper and cursor assets, app integrations, and Tailwind theme | Keep the installed settings and widget providers. No Apple cursors, logos, fonts, or wallpapers were imported from ThanasOS. |
+
+The upstream MIT notice covers reused source. The checked-out Strata registry contains 22 desktop apps and no AI integration entry.
+
+### Component-source integration branch
+
+The original Desktop, Window and MenuBar source files from ThanasOS `5a430db` were copied first and adapted under `src/desktop/thanas-source/`. Desktop is wired through the existing shell controller and desktop-workspace render slots. Window receives pointer, focus, layout and lifecycle bindings from WindowArea. MenuBar receives active-app, menu and status bindings from the desktop workspace. The existing Zustand window store remains the only owner of windows, app instances, focus order and workspace membership.
+
+The root ThanasOS license is MIT. No separate wallpaper license was found in the checkout. Cursor graphics are credited to the third-party apple_cursor project. The port uses Strata's existing wallpapers, cursors, icons, and interface styles, and does not add MacOSContext, the original Apple-style control chrome, a second menu registry, or ThanasOS's mock hardware and portfolio content.

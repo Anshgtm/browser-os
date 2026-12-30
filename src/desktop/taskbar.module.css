@@ -1,0 +1,32 @@
+.shell .bar {
+  background: color-mix(in srgb, #233044 82%, transparent);
+  border-color: #dceaff38;
+  box-shadow: 0 8px 24px #0c142957, inset 0 1px #f0f6ff20;
+  backdrop-filter: blur(19px) saturate(1.2);
+}
+
+.shell .bar .item .icon {
+  --dock-lift: calc((var(--dock-scale, 1) - 1) * 22px);
+  transform: translateY(calc(-1 * var(--dock-lift))) scale(var(--dock-scale, 1));
+  transition: transform 130ms cubic-bezier(.2, .72, .3, 1);
+  pointer-events: none;
+}
+
+.shell[data-side='left'] .bar .item .icon {
+  transform: translateX(var(--dock-lift)) scale(var(--dock-scale, 1));
+}
+
+.shell[data-side='right'] .bar .item .icon {
+  transform: translateX(calc(-1 * var(--dock-lift))) scale(var(--dock-scale, 1));
+}
+
+.shell .item:is(:hover, :focus-visible) {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell[data-side] .bar .item .icon {
+    transform: none;
+    transition: none;
+  }
+}

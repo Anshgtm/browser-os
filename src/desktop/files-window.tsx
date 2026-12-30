@@ -2,8 +2,9 @@
 
 import Image from 'next/image';
 import { ChevronRight, FileText, Folder, HardDrive, ImageIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FilesLibrary } from './files-library';
+import { useFileNavigation } from '../system/file-navigation';
 import { useDesktop } from '../system/desktop-state';
 
 const locations = ['Home', 'Documents', 'Pictures', 'Desktop', 'Library'] as const;
@@ -42,6 +43,17 @@ export default function FilesWindow() {
   const [folder, setFolder] = useState<string | null>(null);
   const [desktopSelection, setDesktopSelection] = useState<string>();
   const desktopItems = useDesktop((state) => state.items);
+  const request = useFileNavigation((state) => state.request);
+  useEffect(() => {
+    if (!request) return;
+    const item = useDesktop.getState().items.find(({ id }) => id === request.id);
+    if (item) {
+      setLocation('Desktop');
+      setFolder(item.kind === 'folder' ? item.id : item.parent);
+      setDesktopSelection(item.kind === 'text' ? item.id : undefined);
+    }
+    useFileNavigation.setState({ request: undefined });
+  }, [request]);
   const currentFolder = desktopItems.find(({ id }) => id === folder);
   const desktopEntries = desktopItems.filter(({ parent }) => parent === (currentFolder?.id ?? null));
   const preview = desktopEntries.find(({ id }) => id === desktopSelection);

@@ -29,3 +29,9 @@ The menu-bar Applications button, Strata menu, and Alt+Shift+Space open a shared
 The /ecosystem view and the launcher's Ecosystem tab render the four catalog categories from registry metadata. Optional applications reinstall through App Store. A local uninstall removes the app from the launcher and dock and closes its windows while retaining documents and preferences.
 
 Files → Library stores imported binary files in IndexedDB. Photos, Music, Video Player and PDF Viewer can read compatible files from that library. Paint and Screenshot Tool can write PNGs to it. Notes and Text Editor use the existing virtual desktop text-file store. Browser opens pages in a real browser tab, Mail keeps local drafts, and screenshot selection is handled by the browser's sharing controls.
+
+## Workspace and shell controls
+
+- Mission Control shows window summaries across virtual desktops. It can move windows by drag or select, switch desktops, and rename or remove desktops. Removing a desktop reassigns its windows. Desktop definitions and the selected desktop persist, while live app windows remain session state.
+- WindowArea keeps existing instances mounted across workspace switches. It uses an explicit stack order and supports eight resize handles, half/quarter layouts, edge previews and floating restore.
+- The dock menu remains the Applications launcher. Spotlight is a separate keyboard-first view over the same app registry and the desktop document tree. Control Center uses existing theme and alert preferences, and Notification Center supports individual dismissal.

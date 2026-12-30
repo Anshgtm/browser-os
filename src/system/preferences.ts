@@ -17,7 +17,7 @@ export const useSystemPreferences = create<SystemPreferences>()(persist((set) =>
 }), { name: 'strata-system', version: 1, skipHydration: true }));
 
 interface Notice {
-  id: number;
+  id: string;
   message: string;
 }
 
@@ -25,15 +25,17 @@ export const useNotices = create<{
   notices: Notice[];
   publish: (message: string) => void;
   clear: () => void;
+  dismiss: (id: string) => void;
 }>((set) => ({
   notices: [],
   publish: (message) => {
     const { notify, volume } = useSystemPreferences.getState();
     if (!notify) return;
     if (volume > 0) void previewAlert(volume).catch(() => undefined);
-    set(({ notices }) => ({ notices: [...notices.slice(-19), { id: Date.now(), message }] }));
+    set(({ notices }) => ({ notices: [...notices.slice(-19), { id: crypto.randomUUID(), message }] }));
   },
   clear: () => set({ notices: [] }),
+  dismiss: (id) => set(({ notices }) => ({ notices: notices.filter((notice) => notice.id !== id) })),
 }));
 
 export async function previewAlert(volume: number) {
