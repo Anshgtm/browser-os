@@ -7,7 +7,7 @@
  */
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { applications, isCoreApp, type CoreAppId } from '../../system/applications';
 import { useDesktop } from '../../system/desktop-state';
 import { useWindows } from '../../system/windows';
@@ -20,10 +20,14 @@ const DRAG_TYPE = 'application/x-strata-dock';
 export const Dock = ({
   openMenu,
   menuOpen,
+  windowSwitcherOpen,
+  onWindowSwitcherOpenChange,
   onTrashClick,
 }: {
   openMenu: () => void;
   menuOpen: boolean;
+  windowSwitcherOpen: boolean;
+  onWindowSwitcherOpenChange: (open: boolean) => void;
   onTrashClick?: () => void;
 }) => {
   const { dockApps, dockSide, dockAutoHide, removedApps, update } = useDesktop();
@@ -46,12 +50,10 @@ export const Dock = ({
   const [currentScales, setCurrentScales] = useState<number[]>(() => Array(itemCount).fill(1));
   const [currentPositions, setCurrentPositions] = useState<number[]>([]);
   const [menu, setMenu] = useState<{ app: CoreAppId; position: MenuPosition }>();
-  const [windowSwitcherOpen, setWindowSwitcherOpen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const dockRef = useRef<HTMLElement>(null);
   const switcherRef = useRef<HTMLDivElement>(null);
-  const windowSwitcherReturnFocusRef = useRef<HTMLElement | null>(null);
   const iconRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const rafRef = useRef<number | undefined>(undefined);
   const scalesRef = useRef<number[]>(Array(itemCount).fill(1));
@@ -73,44 +75,16 @@ export const Dock = ({
   }, [dockAutoHide]);
 
   useEffect(() => {
-    const onShortcut = (event: KeyboardEvent) => {
-      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code !== 'KeyW') return;
-      const target = event.target;
-      if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]')) return;
-      if (!windowSwitcherOpen && document.querySelector('[data-state="open"][role="dialog"]')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (windowSwitcherOpen) {
-        setWindowSwitcherOpen(false);
-        windowSwitcherReturnFocusRef.current?.focus();
-      } else {
-        windowSwitcherReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setWindowSwitcherOpen(true);
-      }
-    };
-    window.addEventListener('keydown', onShortcut);
-    return () => window.removeEventListener('keydown', onShortcut);
-  }, [windowSwitcherOpen]);
-
-  useEffect(() => {
     if (!windowSwitcherOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!dockRef.current?.contains(target) && !switcherRef.current?.contains(target)) setWindowSwitcherOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setWindowSwitcherOpen(false);
-        windowSwitcherReturnFocusRef.current?.focus();
-      }
+      if (!dockRef.current?.contains(target) && !switcherRef.current?.contains(target)) onWindowSwitcherOpenChange(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [windowSwitcherOpen]);
+  }, [windowSwitcherOpen, onWindowSwitcherOpenChange]);
 
   useEffect(() => {
     if (!windowSwitcherOpen) return;
@@ -264,6 +238,18 @@ export const Dock = ({
     }, 150);
   };
 
+  const handleDockNavigation = (event: ReactKeyboardEvent<HTMLElement>, index: number) => {
+    const previous = dockSide === 'bottom' ? 'ArrowLeft' : 'ArrowUp';
+    const next = dockSide === 'bottom' ? 'ArrowRight' : 'ArrowDown';
+    if (event.key === previous || event.key === next || event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      const target = event.key === 'Home' ? 0
+        : event.key === 'End' ? itemCount - 1
+          : (index + (event.key === previous ? -1 : 1) + itemCount) % itemCount;
+      iconRefs.current[target]?.focus();
+    }
+  };
+
   function pin(source: string, target?: CoreAppId) {
     if (!isCoreApp(source) || removedApps.includes(source) || source === target) return;
     const next = dockApps.filter((app) => app !== source);
@@ -390,7 +376,8 @@ export const Dock = ({
                   aria-label="Open Launchpad"
                   aria-haspopup="dialog"
                   aria-expanded={menuOpen}
-                  onClick={() => { bounce(iconRefs.current[index]); setWindowSwitcherOpen(false); openMenu(); }}
+                  onKeyDown={(event) => handleDockNavigation(event, index)}
+                  onClick={() => { bounce(iconRefs.current[index]); onWindowSwitcherOpenChange(false); openMenu(); }}
                   className="group absolute flex flex-col items-center justify-end focus:outline-none"
                   style={getItemStyle(pos, scaled, Math.round(scale * 10))}
                 >
@@ -437,7 +424,7 @@ export const Dock = ({
                 aria-haspopup="menu"
                 onClick={() => {
                   bounce(iconRefs.current[index]);
-                  setWindowSwitcherOpen(false);
+                  onWindowSwitcherOpenChange(false);
                   const manager = useWindows.getState();
                   if (active?.app === appId) manager.minimize(active.id);
                   else manager.launch(appId);
@@ -447,6 +434,7 @@ export const Dock = ({
                   setMenu({ app: appId, position: { x: e.clientX, y: e.clientY, above: dockSide === 'bottom' } });
                 }}
                 onKeyDown={(e) => {
+                  handleDockNavigation(e, index);
                   if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
                     e.preventDefault();
                     const r = e.currentTarget.getBoundingClientRect();
@@ -621,8 +609,7 @@ export const Dock = ({
                     type="button"
                     onClick={() => {
                       useWindows.getState().focus(window.id);
-                      setWindowSwitcherOpen(false);
-                      windowSwitcherReturnFocusRef.current?.focus();
+                      onWindowSwitcherOpenChange(false);
                     }}
                     className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
                   >

@@ -9,14 +9,19 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $HostScript = Join-Path $Root 'native\strata-battery-host.py'
 $Python = (Get-Command python -ErrorAction Stop).Source
 $HostManifest = Join-Path $Root 'native\com.strata.battery.json'
+$HostLauncher = Join-Path $Root 'native\strata-battery-host.cmd'
+
+# Chromium launches only the executable in `path`; it does not pass a custom
+# manifest `args` array to it. The launcher supplies the Python script path.
+$LauncherContents = "@echo off`r`n`"$Python`" -u `"$HostScript`"`r`n"
+[System.IO.File]::WriteAllText($HostLauncher, $LauncherContents, [System.Text.Encoding]::Default)
 
 $NativeManifest = @{
   name = $HostName
   description = 'Strata live battery status bridge'
-  path = $Python
+  path = $HostLauncher
   type = 'stdio'
   allowed_origins = @($ChromiumExtensionId | ForEach-Object { "chrome-extension://$_/" })
-  args = @($HostScript)
 } | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText($HostManifest, $NativeManifest, [System.Text.UTF8Encoding]::new($false))
 
@@ -36,10 +41,9 @@ if ($IncludeFirefox) {
   $FirefoxJson = @{
     name = $HostName
     description = 'Strata live battery status bridge'
-    path = $Python
+    path = $HostLauncher
     type = 'stdio'
     allowed_extensions = @('strata-battery-bridge@strata.local')
-    args = @($HostScript)
   } | ConvertTo-Json -Depth 4
   [System.IO.File]::WriteAllText($FirefoxManifest, $FirefoxJson, [System.Text.UTF8Encoding]::new($false))
   $FirefoxKey = "HKCU:\Software\Mozilla\NativeMessagingHosts\$HostName"

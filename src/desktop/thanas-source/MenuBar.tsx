@@ -10,7 +10,7 @@ import { BatteryCharging, Check, Layers, Search, Zap } from 'lucide-react';
 import { IoIosWifi } from 'react-icons/io';
 import { IoBluetooth } from 'react-icons/io5';
 import { useSystemPreferences } from '../../system/preferences';
-import { subscribeToBatteryBridge } from '../../system/battery-bridge';
+import { requestBatteryBridge, subscribeToBatteryBridge } from '../../system/battery-bridge';
 import { useOnline } from '../desktop-widgets';
 import { useLocalTime } from '../local-time';
 import { THANAS_CONTROL_CENTER_ICON, THANAS_TURTLE_LOGO } from '../thanas-assets';
@@ -138,43 +138,99 @@ export const MenuBar = <T extends string,>({
 
   useEffect(() => {
     type BatteryManager = EventTarget & { level: number; charging: boolean };
-    const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryManager> };
+    type BraveNavigator = Navigator & {
+      getBattery?: () => Promise<BatteryManager>;
+      brave?: { isBrave?: () => Promise<boolean> };
+    };
+    const nav = navigator as BraveNavigator;
+    const isBraveRuntime = Boolean(nav.brave) || /Brave\//i.test(nav.userAgent);
     let bridgeReceived = false;
+    let browserReadingAvailable = false;
+    let trustBrowserApi = !isBraveRuntime;
+    let live = true;
+    let battery: BatteryManager | undefined;
+    let browserReady = false;
+    let browserFallbackTimer: number | undefined;
+    let unavailableTimer: number | undefined;
+
+    const applyBrowserReading = () => {
+      if (!live || !battery || bridgeReceived || !trustBrowserApi) return;
+      const { level, charging } = battery;
+      if (!Number.isFinite(level) || level < 0 || level > 1 || typeof charging !== 'boolean') return;
+      browserReadingAvailable = true;
+      if (!browserReady) {
+        if (browserFallbackTimer === undefined) {
+          browserFallbackTimer = window.setTimeout(() => {
+            browserReady = true;
+            browserFallbackTimer = undefined;
+            applyBrowserReading();
+          }, 1200);
+        }
+        return;
+      }
+      setBatteryLevel(Math.round(level * 100));
+      setBatteryCharging(charging);
+      setBatteryAvailable(true);
+    };
+
     const stopBridge = subscribeToBatteryBridge(({ level, charging }) => {
       bridgeReceived = true;
+      browserReady = false;
+      if (browserFallbackTimer !== undefined) window.clearTimeout(browserFallbackTimer);
       setBatteryLevel(level);
       setBatteryCharging(charging);
       setBatteryAvailable(true);
     }, () => {
-      if (!bridgeReceived) setBatteryAvailable(false);
+      if (!bridgeReceived && (!trustBrowserApi || !browserReadingAvailable)) setBatteryAvailable(false);
     });
-    if (!nav.getBattery) {
-      const timeout = window.setTimeout(() => {
-        if (!bridgeReceived) setBatteryAvailable(false);
-      }, 1500);
-      return () => { window.clearTimeout(timeout); stopBridge(); };
-    }
-    let live = true;
-    let battery: BatteryManager | undefined;
-    const sync = () => {
-      if (!battery) return;
-      setBatteryLevel(Math.round(battery.level * 100));
-      setBatteryCharging(Boolean(battery.charging));
+
+    const batteryEvents = ['levelchange', 'chargingchange', 'chargingtimechange', 'dischargingtimechange'] as const;
+    const readBrowserBattery = async () => {
+      if (!nav.getBattery) return;
+      try {
+        const nextBattery = await nav.getBattery();
+        if (!live) return;
+        if (battery !== nextBattery) {
+          batteryEvents.forEach((event) => battery?.removeEventListener(event, applyBrowserReading));
+          battery = nextBattery;
+          batteryEvents.forEach((event) => battery?.addEventListener(event, applyBrowserReading));
+        }
+        applyBrowserReading();
+      } catch {
+        // The native bridge remains available even when the browser API rejects.
+      }
     };
-    void nav.getBattery().then((b) => {
-      if (!live) return;
-      battery = b;
-      setBatteryAvailable(true);
-      sync();
-      b.addEventListener('levelchange', sync);
-      b.addEventListener('chargingchange', sync);
-    }).catch(() => {
-      if (live) setBatteryAvailable(false);
-    });
+
+    void readBrowserBattery();
+    if (nav.brave?.isBrave) {
+      void nav.brave.isBrave().then((isBrave) => {
+        if (!live) return;
+        trustBrowserApi = !isBrave;
+        if (isBrave && !bridgeReceived) {
+          if (browserFallbackTimer !== undefined) window.clearTimeout(browserFallbackTimer);
+          setBatteryLevel(null);
+          setBatteryCharging(false);
+          setBatteryAvailable(false);
+        } else if (!isBrave) applyBrowserReading();
+      }).catch(() => undefined);
+    }
+
+    unavailableTimer = window.setTimeout(() => {
+      if (!bridgeReceived && (!trustBrowserApi || !browserReadingAvailable)) setBatteryAvailable(false);
+    }, 1800);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      requestBatteryBridge();
+      void readBrowserBattery();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       live = false;
-      battery?.removeEventListener('levelchange', sync);
-      battery?.removeEventListener('chargingchange', sync);
+      if (browserFallbackTimer !== undefined) window.clearTimeout(browserFallbackTimer);
+      if (unavailableTimer !== undefined) window.clearTimeout(unavailableTimer);
+      batteryEvents.forEach((event) => battery?.removeEventListener(event, applyBrowserReading));
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       stopBridge();
     };
   }, []);
@@ -205,7 +261,7 @@ export const MenuBar = <T extends string,>({
     hour12: true,
   });
   const batteryTitle = batteryLevel === null
-    ? batteryAvailable === false ? 'Battery status unavailable in this browser' : 'Reading device battery…'
+    ? batteryAvailable === false ? 'No trusted battery source is available' : 'Reading device battery…'
     : `Battery ${batteryLevel}%${batteryCharging ? ', charging' : ''}`;
 
   const toggleStatus = (which: 'bt' | 'wifi' | 'battery') => {
@@ -397,7 +453,7 @@ export const MenuBar = <T extends string,>({
               </div>
               <div className="text-[12px] text-white/70 mb-2">
                 {batteryAvailable === false
-                  ? 'This browser does not expose device battery information.'
+                  ? 'No trusted device battery source is available.'
                   : `Power Source: ${batteryCharging ? 'Power Adapter' : 'Battery'}`}
               </div>
               <div className="h-px bg-white/10 my-1.5" />

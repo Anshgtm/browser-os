@@ -1,7 +1,7 @@
 export type AppId =
   | 'files' | 'terminal' | 'browser' | 'notes' | 'calculator'
   | 'calendar' | 'settings' | 'editor' | 'image-viewer' | 'tasks' | 'task-manager' | 'system-monitor' | 'app-store'
-  | 'clock' | 'todo' | 'pdf' | 'photos' | 'music' | 'video' | 'screenshots' | 'paint' | 'weather' | 'mail' | 'contacts';
+  | 'clock' | 'todo' | 'pdf' | 'photos' | 'music' | 'video' | 'screenshots' | 'paint' | 'weather' | 'mail' | 'contacts' | 'linkedin' | 'github';
 
 export interface LaunchOptions {
   fileId?: string;

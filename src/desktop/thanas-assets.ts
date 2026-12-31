@@ -96,4 +96,6 @@ export const APP_TILE_GRADIENTS: Record<CoreAppId, { bg: string; color: string }
   weather: { bg: 'linear-gradient(145deg, #0ea5e9 0%, #38bdf8 60%, #fde047 100%)', color: '#ffffff' },
   mail: { bg: 'linear-gradient(145deg, #60a5fa 0%, #1d4ed8 100%)', color: '#ffffff' },
   contacts: { bg: 'linear-gradient(145deg, #a8a29e 0%, #57534e 100%)', color: '#ffffff' },
+  linkedin: { bg: 'linear-gradient(145deg, #38bdf8 0%, #0a66c2 100%)', color: '#ffffff' },
+  github: { bg: 'linear-gradient(145deg, #55545f 0%, #17171c 100%)', color: '#ffffff' },
 };

@@ -11,7 +11,7 @@ type Area = { width: number; height: number };
 const layouts = {
   left: 'Left half', right: 'Right half',
   'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right',
-  maximized: 'Maximize', floating: 'Restore floating',
+  maximized: 'Maximize', vertical: 'Maximize vertically', floating: 'Restore floating',
 } satisfies Record<WindowLayout, string>;
 
 class AppErrorBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
@@ -27,6 +27,10 @@ class AppErrorBoundary extends Component<{ name: string; children: ReactNode }, 
 
 function resolveBounds(entry: AppWindow, area: Area, layout = entry.layout): Bounds {
   if (layout === 'maximized') return { x: 0, y: 0, ...area };
+  if (layout === 'vertical') {
+    const width = Math.min(entry.bounds.width, area.width);
+    return { x: Math.min(Math.max(0, entry.bounds.x), area.width - width), y: 0, width, height: area.height };
+  }
   if (layout !== 'floating') {
     const width = area.width / 2;
     const quarter = layout.includes('-');

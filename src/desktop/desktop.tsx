@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppearance } from '../system/appearance';
 import { useDesktop } from '../system/desktop-state';
 import { loadLibrary } from '../system/file-library';
 import { useNotices, useSystemPreferences } from '../system/preferences';
 import { useWindows } from '../system/windows';
+import { isTextEditingTarget, shortcutMatches, SYSTEM_SHORTCUTS } from '../system/keyboard-shortcuts';
 import { ApplicationLauncher } from './application-launcher';
 import { AppearanceDialog, useCustomWallpaper } from './appearance-dialog';
 import { ControlCenter, NotificationCenter } from './control-center';
@@ -14,7 +15,6 @@ import { MissionControl } from './mission-control';
 import { PauseScreen } from './pause-screen';
 import { Spotlight } from './spotlight';
 import { Taskbar } from './taskbar';
-import { useDesktopSpotlightShortcut } from './thanas-desktop-events';
 import { Desktop as ThanasDesktop } from './thanas-source/Desktop';
 import { HelloIntro } from './thanas-source/HelloIntro';
 import { HelpModal } from './thanas-source/HelpModal';
@@ -22,6 +22,7 @@ import { RestartScreen } from './thanas-source/RestartScreen';
 import { ShortcutsModal } from './thanas-source/ShortcutsModal';
 import { SleepScreen } from './thanas-source/SleepScreen';
 import { WindowArea } from './window-area';
+import { THANAS_WALLPAPERS } from './thanas-assets';
 import './thanas-shell.css';
 
 type Panel = 'launcher' | 'appearance' | 'alerts' | 'controls' | 'mission' | 'spotlight' | 'pause' | 'shortcuts' | 'help';
@@ -34,6 +35,8 @@ export function Desktop() {
   const [relocking, setRelocking] = useState(false);
   const [sleeping, setSleeping] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [windowSwitcherOpen, setWindowSwitcherOpen] = useState(false);
+  const windowSwitcherReturnFocus = useRef<HTMLElement | null>(null);
 
   const dockSide = useDesktop((state) => state.dockSide);
   const wallpaper = useAppearance((state) => state.wallpaper);
@@ -56,8 +59,6 @@ export function Desktop() {
     setPanel('pause');
     window.setTimeout(() => setRelocking(false), 750);
   }, []);
-
-  useDesktopSpotlightShortcut(openSpotlight);
 
   // Sync Tailwind `.dark` class and mobile cursor detection class
   useEffect(() => {
@@ -88,48 +89,126 @@ export function Desktop() {
       setPanel('pause');
       sessionStorage.setItem(VISITED_KEY, '1');
     }
+  }, []);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const connected = url.searchParams.get('socialConnected');
+    const error = url.searchParams.get('socialError');
+    if (connected !== 'github' && !error?.startsWith('github-')) return;
+    useWindows.getState().launch('github');
+    if (error) useNotices.getState().publish('GitHub sign-in failed. Please try again.');
+    url.searchParams.delete('socialConnected');
+    url.searchParams.delete('socialError');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, []);
+
+  useEffect(() => {
     function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.isComposing) return;
       if (event.key === 'Escape') {
-        setPanel((current) =>
-          current === 'alerts' || current === 'controls' || current === 'shortcuts' || current === 'help'
-            ? undefined
-            : current,
-        );
-      }
-      // Ctrl + Cmd + Q to lock screen (matches ThanasOS)
-      if (event.ctrlKey && event.metaKey && event.key.toLowerCase() === 'q') {
-        event.preventDefault();
-        lockScreen();
+        if (windowSwitcherOpen) {
+          event.preventDefault();
+          setWindowSwitcherOpen(false);
+          windowSwitcherReturnFocus.current?.focus();
+        } else if (panel) {
+          event.preventDefault();
+          setPanel(undefined);
+        }
         return;
       }
-      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
-      if (document.querySelector('[data-state="open"][role="dialog"]')) return;
+
+      const prefs = useSystemPreferences.getState();
       const manager = useWindows.getState();
       const localWindows = manager.windows.filter((entry) => entry.workspaceId === manager.activeSpace);
       const active = localWindows.filter((entry) => !entry.minimized).at(-1);
-      const key = event.key.toLowerCase();
-      if (event.code === 'Space') {
+      const definitions = [...SYSTEM_SHORTCUTS].sort((a, b) => {
+        const order = { System: 0, Desktop: 1, Browser: 2, 'Window Management': 3, Applications: 4, Dock: 5, 'Media & Controls': 6, 'Text Editing': 7 };
+        return order[a.category] - order[b.category];
+      });
+
+      for (const definition of definitions) {
+        if (prefs.disabledShortcuts.includes(definition.id)) continue;
+        if (definition.category === 'Browser' && active?.app !== 'browser') continue;
+        if (isTextEditingTarget(event.target) && !definition.allowInEditable) continue;
+        const bindings = prefs.shortcutBindings[definition.id]
+          ? [prefs.shortcutBindings[definition.id]]
+          : definition.keys;
+        if (!bindings.some((binding) => shortcutMatches(event, binding))) continue;
+
         event.preventDefault();
-        setPanel('launcher');
-      } else if (key === 'f' || key === 'm') {
-        event.preventDefault();
-        setPanel(key === 'f' ? 'spotlight' : 'mission');
-      } else if (key === 'd') {
-        event.preventDefault();
-        manager.showDesktop();
-      } else if (key === useSystemPreferences.getState().shortcutKey) {
-        event.preventDefault();
-        const next = localWindows.find((entry) => entry.id !== active?.id);
-        if (next) manager.focus(next.id);
-      } else if (active && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-        event.preventDefault();
-        manager.layout(active.id, event.key === 'ArrowLeft' ? 'left' : 'right');
+        const openWindowSwitcher = () => {
+          if (windowSwitcherOpen) {
+            setWindowSwitcherOpen(false);
+            windowSwitcherReturnFocus.current?.focus();
+          } else {
+            windowSwitcherReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setWindowSwitcherOpen(true);
+          }
+        };
+        switch (definition.id) {
+          case 'spotlight': setPanel('spotlight'); break;
+          case 'show-desktop': manager.showDesktop(); break;
+          case 'files': manager.launch('files'); break;
+          case 'lock': lockScreen(); break;
+          case 'mission-control': setPanel('mission'); break;
+          case 'control-center': setPanel('controls'); break;
+          case 'notifications': setPanel('alerts'); break;
+          case 'settings': setPanel(undefined); manager.launch('settings'); break;
+          case 'shortcuts-help': setPanel('shortcuts'); break;
+          case 'close-overlay': setPanel(undefined); setWindowSwitcherOpen(false); break;
+          case 'restart': setPanel(undefined); setRestarting(true); break;
+          case 'sleep': setPanel(undefined); setSleeping(true); break;
+          case 'screenshot': manager.launch('screenshots'); break;
+          case 'snap-left': if (active) manager.layout(active.id, 'left'); break;
+          case 'snap-right': if (active) manager.layout(active.id, 'right'); break;
+          case 'maximize': if (active) manager.layout(active.id, 'maximized'); break;
+          case 'maximize-vertical': if (active) manager.layout(active.id, 'vertical'); break;
+          case 'minimize': if (active) manager.minimize(active.id); break;
+          case 'restore-window': if (active) manager.layout(active.id, 'floating'); break;
+          case 'restore-windows': localWindows.filter((entry) => entry.minimized).forEach((entry) => manager.focus(entry.id)); break;
+          case 'close-window': if (active) manager.close(active.id); break;
+          case 'window-switcher': openWindowSwitcher(); break;
+          case 'browser': manager.launch('browser'); break;
+          case 'terminal': manager.launch('terminal'); break;
+          case 'launchpad': setPanel('launcher'); break;
+          case 'dock-focus': document.querySelector<HTMLButtonElement>('[aria-label="Application dock"] button')?.focus(); break;
+          case 'dock-visibility': useDesktop.getState().update({ dockAutoHide: !useDesktop.getState().dockAutoHide }); break;
+          case 'quit-app': if (active) manager.windows.filter((entry) => entry.app === active.app).forEach((entry) => manager.close(entry.id)); break;
+          case 'hide-app': if (active) manager.windows.filter((entry) => entry.app === active.app && !entry.minimized).forEach((entry) => manager.minimize(entry.id)); break;
+          case 'hide-others': if (active) localWindows.filter((entry) => entry.app !== active.app && !entry.minimized).forEach((entry) => manager.minimize(entry.id)); break;
+          case 'theme-toggle': prefs.update({ theme: prefs.theme === 'dark' ? 'light' : 'dark' }); break;
+          case 'bluetooth-toggle': prefs.update({ bluetooth: !prefs.bluetooth }); break;
+          case 'wifi-toggle': prefs.update({ wifi: !prefs.wifi }); break;
+          case 'wallpaper-next': {
+            const current = useAppearance.getState().wallpaper;
+            const choices = THANAS_WALLPAPERS.map((wallpaper) => wallpaper.id);
+            const next = (choices.findIndex((wallpaper) => wallpaper === current) + 1) % choices.length;
+            useAppearance.getState().setWallpaper(choices[next]);
+            break;
+          }
+          case 'volume-up': prefs.update({ volume: Math.min(100, prefs.volume + 5) }); break;
+          case 'volume-down': prefs.update({ volume: Math.max(0, prefs.volume - 5) }); break;
+          case 'volume-mute': prefs.update({ volume: prefs.volume === 0 ? 65 : 0 }); break;
+          case 'media-play-pause':
+          case 'media-next':
+          case 'media-previous':
+            if (manager.windows.some((entry) => entry.app === 'music' && !entry.minimized)) {
+              window.dispatchEvent(new CustomEvent('strata:media-shortcut', { detail: { id: definition.id } }));
+            }
+            break;
+          default: {
+            if (definition.category === 'Browser') {
+              window.dispatchEvent(new CustomEvent('strata:browser-shortcut', { detail: { id: definition.id } }));
+            }
+          }
+        }
+        return;
       }
     }
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [lockScreen]);
+  }, [lockScreen, panel, windowSwitcherOpen]);
 
   const handleRestart = () => {
     setPanel(undefined);
@@ -180,6 +259,8 @@ export function Desktop() {
             <Taskbar
               menuOpen={panel === 'launcher'}
               openMenu={() => setPanel((cur) => (cur === 'launcher' ? undefined : 'launcher'))}
+              windowSwitcherOpen={windowSwitcherOpen}
+              onWindowSwitcherOpenChange={setWindowSwitcherOpen}
             />
           }
         >

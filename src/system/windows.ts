@@ -5,7 +5,7 @@ import { applications, type CoreAppId } from './applications';
 import type { Bounds } from './contracts';
 import { planShowDesktop } from './show-desktop';
 
-export type WindowLayout = 'floating' | 'maximized' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+export type WindowLayout = 'floating' | 'maximized' | 'vertical' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export interface AppWindow {
   id: number;
