@@ -15,6 +15,8 @@ interface SystemPreferences {
   showTurtleLogo: boolean;
   notify: boolean;
   shortcutKey: 'j' | 'k';
+  shortcutBindings: Record<string, string>;
+  disabledShortcuts: string[];
   update: (patch: Partial<Omit<SystemPreferences, 'update'>>) => void;
 }
 
@@ -32,6 +34,8 @@ export const useSystemPreferences = create<SystemPreferences>()(persist((set) =>
   showTurtleLogo: true,
   notify: true,
   shortcutKey: 'k',
+      shortcutBindings: {},
+      disabledShortcuts: [],
   update: (patch) => set(patch),
 }), { name: 'strata-system', version: 2, skipHydration: true, migrate: (stored) => {
   const previous = (stored as Partial<SystemPreferences> | undefined) ?? {};
@@ -49,6 +53,8 @@ export const useSystemPreferences = create<SystemPreferences>()(persist((set) =>
     showTurtleLogo: previous.showTurtleLogo ?? true,
     notify: previous.notify ?? true,
     shortcutKey: previous.shortcutKey ?? 'k',
+    shortcutBindings: previous.shortcutBindings ?? {},
+    disabledShortcuts: previous.disabledShortcuts ?? [],
   };
 } }));
 

@@ -76,7 +76,10 @@ const DEFAULT_DOCK_APPS: CoreAppId[] = [
   'calculator',
   'app-store',
   'settings',
+  'linkedin',
+  'github',
 ];
+const NEW_DOCK_PINS: CoreAppId[] = ['linkedin', 'github'];
 
 export const useDesktop = create<DesktopState>()(persist((set, get) => ({
   items: [],
@@ -142,14 +145,16 @@ export const useDesktop = create<DesktopState>()(persist((set, get) => ({
   }),
 }), {
   name: 'strata-desktop',
-  version: 3,
+  version: 4,
   skipHydration: true,
   migrate: (stored, version) => {
     const previous = stored as (Omit<Partial<DesktopState>, 'dockApps'> & { dockApps?: (CoreAppId | 'appearance')[] }) | undefined;
     const mappedDock = (previous?.dockApps ?? []).map((app) => (app === 'appearance' ? 'settings' : app)) as CoreAppId[];
     const mergedDock = version < 3
       ? Array.from(new Set([...DEFAULT_DOCK_APPS, ...mappedDock]))
-      : (mappedDock.length ? mappedDock : DEFAULT_DOCK_APPS);
+      : version < 4
+        ? (mappedDock.length ? Array.from(new Set([...mappedDock, ...NEW_DOCK_PINS])) : DEFAULT_DOCK_APPS)
+        : (mappedDock.length ? mappedDock : DEFAULT_DOCK_APPS);
     const nextWidgets = version < 3
       ? (previous?.widgets && previous.widgets.length > 0 ? previous.widgets : DEFAULT_WIDGETS)
       : (previous?.widgets ?? DEFAULT_WIDGETS);

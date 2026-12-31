@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -92,11 +92,13 @@ export default function BrowserApp() {
   const [history, setHistory, historyUnavailable] = useAppStorage<string[]>('strata-browser-history', []);
   const [bookmarks, setBookmarks, bookmarksUnavailable] = useAppStorage<string[]>('strata-browser-bookmarks', []);
   const [tabs, setTabs] = useState<Tab[]>(() => [makeTab()]);
+  const [closedTabs, setClosedTabs] = useState<Tab[]>([]);
   const [activeId, setActiveId] = useState<string>(() => tabs[0].id);
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
   const [frameKey, setFrameKey] = useState(0);
   const [showEmbedTip, setShowEmbedTip] = useState(false);
+  const addressInput = useRef<HTMLInputElement>(null);
 
   const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
   const isStartPage = active.url === START_PAGE;
@@ -194,6 +196,8 @@ export default function BrowserApp() {
   };
 
   const closeTab = (id: string) => {
+    const closing = tabs.find((tab) => tab.id === id);
+    if (closing) setClosedTabs((previous) => [...previous.slice(-9), closing]);
     setTabs((prev) => {
       const next = prev.filter((t) => t.id !== id);
       if (next.length === 0) {
@@ -216,6 +220,49 @@ export default function BrowserApp() {
         : [active.url, ...prev],
     );
   };
+
+  useEffect(() => {
+    const onShortcut = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      switch (id) {
+        case 'browser-new-tab': addTab(); break;
+        case 'browser-close-tab': closeTab(active.id); break;
+        case 'browser-reopen-tab': {
+          const closed = closedTabs.at(-1);
+          if (closed) {
+            setClosedTabs((previous) => previous.slice(0, -1));
+            setTabs((previous) => [...previous, closed]);
+            setActiveId(closed.id);
+          }
+          break;
+        }
+        case 'browser-next-tab': {
+          const index = tabs.findIndex((tab) => tab.id === active.id);
+          setActiveId(tabs[(index + 1) % tabs.length].id);
+          break;
+        }
+        case 'browser-previous-tab': {
+          const index = tabs.findIndex((tab) => tab.id === active.id);
+          setActiveId(tabs[(index - 1 + tabs.length) % tabs.length].id);
+          break;
+        }
+        default: {
+          if (id?.startsWith('browser-tab-')) {
+            const index = Number(id.slice('browser-tab-'.length)) - 1;
+            if (tabs[index]) setActiveId(tabs[index].id);
+          }
+          break;
+        }
+        case 'browser-address': addressInput.current?.focus(); addressInput.current?.select(); break;
+        case 'browser-reload': reload(); break;
+        case 'browser-back': goBack(); break;
+        case 'browser-forward': goForward(); break;
+        case 'browser-bookmark': toggleBookmark(); break;
+      }
+    };
+    window.addEventListener('strata:browser-shortcut', onShortcut);
+    return () => window.removeEventListener('strata:browser-shortcut', onShortcut);
+  }, [active.id, addTab, closeTab, closedTabs, goBack, goForward, reload, tabs, toggleBookmark]);
 
   const openExternal = (url = active.url) => {
     if (url === START_PAGE) return;
@@ -262,6 +309,7 @@ export default function BrowserApp() {
             <Lock className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           )}
           <input
+            ref={addressInput}
             aria-label="Web address or search"
             value={input}
             onChange={(e) => setInput(e.target.value)}

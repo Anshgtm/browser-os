@@ -1,6 +1,6 @@
 import {
   Activity, Brush, Calculator, CalendarDays, Camera, CheckSquare, Clock, CloudSun,
-  Contact, FileText, Folder, Globe, Image, ListTree, Mail, Music2, NotebookPen,
+  Contact, FileText, Folder, Github, Globe, Image, Linkedin, ListTree, Mail, Music2, NotebookPen,
   Settings, Store, Terminal, Video, type LucideIcon,
 } from 'lucide-react';
 import { lazy, type ComponentType } from 'react';
@@ -12,7 +12,7 @@ export interface AppProps {
 
 export type CoreAppId = 'files' | 'settings' | 'terminal' | 'task-manager' | 'system-monitor'
   | 'app-store' | 'notes' | 'calculator'
-  | 'editor' | 'calendar' | 'clock' | 'todo' | 'pdf' | 'photos' | 'music' | 'video' | 'screenshots' | 'paint' | 'browser' | 'weather' | 'mail' | 'contacts';
+  | 'editor' | 'calendar' | 'clock' | 'todo' | 'pdf' | 'photos' | 'music' | 'video' | 'screenshots' | 'paint' | 'browser' | 'weather' | 'mail' | 'contacts' | 'linkedin' | 'github';
 
 export const applicationCategories = {
   system: 'System',
@@ -170,6 +170,18 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
     description: 'Manage and search a local address book.',
     size: [840, 600], chromeMode: 'integrated',
     component: lazy(() => import('../apps/contacts')),
+  }),
+  linkedin: optionalApp({
+    id: 'linkedin', name: 'LinkedIn', category: 'internet', icon: Linkedin,
+    description: 'View your LinkedIn profile fields through approved OAuth access.',
+    size: [680, 560], minimum: [360, 320], chromeMode: 'integrated',
+    component: lazy(() => import('../apps/linkedin-app')),
+  }),
+  github: optionalApp({
+    id: 'github', name: 'GitHub', category: 'internet', icon: Github,
+    description: 'Explore GitHub profile, repositories, search, and authenticated actions.',
+    size: [920, 650], minimum: [520, 420], chromeMode: 'integrated',
+    component: lazy(() => import('../apps/github-app')),
   }),
 };
 

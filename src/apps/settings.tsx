@@ -27,6 +27,7 @@ import { useOriginStorage } from '../system/resource-usage';
 import { useWindows } from '../system/windows';
 import { ThanasAppIcon } from '../desktop/thanas-app-icon';
 import { THANAS_WALLPAPERS } from '../desktop/thanas-assets';
+import { KeyboardShortcutsSettings } from './keyboard-shortcuts-settings';
 
 type SectionId =
   | 'account'
@@ -694,19 +695,7 @@ export default function Settings({ openAppearance }: AppProps) {
 
           {section === 'keyboard' && (
             <Card>
-              <Row label="Switch apps shortcut" desc="Keyboard chord to open the app switcher.">
-                <select
-                  aria-label="Switch apps shortcut"
-                  value={preferences.shortcutKey}
-                  onChange={(e) =>
-                    preferences.update({ shortcutKey: e.target.value === 'j' ? 'j' : 'k' })
-                  }
-                  className="px-3 py-1.5 rounded-lg text-[13px] bg-black/[0.05] dark:bg-white/[0.09] border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-blue-500/50"
-                >
-                  <option value="k">Alt + Shift + K</option>
-                  <option value="j">Alt + Shift + J</option>
-                </select>
-              </Row>
+              <KeyboardShortcutsSettings />
             </Card>
           )}
 

@@ -8,7 +8,6 @@ function connectNative() {
   if (nativePort) return;
   try {
     nativePort = chrome.runtime.connectNative(HOST);
-    nativePort.postMessage({ type: 'start' });
     nativePort.onMessage.addListener((message) => {
       if (message?.type === 'unavailable') {
         for (const client of clients) client.postMessage(message);
@@ -24,6 +23,9 @@ function connectNative() {
       for (const client of clients) client.postMessage({ type: 'unavailable', error });
       if (clients.size) retryTimer = setTimeout(connectNative, 3000);
     });
+    // The host reports its first reading immediately after start. Register both
+    // listeners first so that the initial battery frame cannot be dropped.
+    nativePort.postMessage({ type: 'start' });
   } catch {
     for (const client of clients) client.postMessage({ type: 'unavailable', error: 'Native battery host is not installed' });
   }

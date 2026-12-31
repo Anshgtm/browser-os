@@ -104,6 +104,18 @@ function MusicPlayer() {
     }
   };
 
+  useEffect(() => {
+    if (!asset) return;
+    const onMediaShortcut = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (id === 'media-play-pause') togglePlay();
+      else if (id === 'media-next' && media.index + 1 < tracks.length) move(media.index + 1, playing);
+      else if (id === 'media-previous' && media.index > 0) move(media.index - 1, playing);
+    };
+    window.addEventListener('strata:media-shortcut', onMediaShortcut);
+    return () => window.removeEventListener('strata:media-shortcut', onMediaShortcut);
+  }, [asset, media.index, playing, tracks.length, togglePlay]);
+
   const handleSeek = (value: number) => {
     const el = audioRef.current;
     if (!el || !duration) return;
