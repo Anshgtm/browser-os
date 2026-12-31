@@ -108,12 +108,13 @@ export const Window = ({
       data-chrome={chromeMode}
       hidden={!visible}
       style={{
-        left: bounds.x,
-        top: bounds.y,
-        width: bounds.width,
-        height: bounds.height,
+        position: layout === 'maximized' ? 'fixed' : 'absolute',
+        left: layout === 'maximized' ? 0 : bounds.x,
+        top: layout === 'maximized' ? 0 : bounds.y,
+        width: layout === 'maximized' ? '100vw' : bounds.width,
+        height: layout === 'maximized' ? '100dvh' : bounds.height,
         zIndex: stack,
-        borderRadius: layout === 'maximized' ? 12 : 16,
+        borderRadius: layout === 'maximized' ? 0 : 16,
         ...(isTransparent && chromeColor ? { background: chromeColor } : undefined),
       }}
       onPointerDown={(event) => {

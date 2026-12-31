@@ -294,7 +294,7 @@ function RepositoryRow({ repo, onOpen, selected }: { repo: Repo; onOpen: () => v
 }
 
 function ContributionHeatmap({ calendar }: { calendar: ContributionCalendar }) {
-  const colors = ['bg-neutral-100 dark:bg-neutral-800', 'bg-emerald-200 dark:bg-emerald-950', 'bg-emerald-400 dark:bg-emerald-800', 'bg-emerald-600 dark:bg-emerald-600', 'bg-emerald-800 dark:bg-emerald-400'];
+  const colors = ['#30363d', '#197c42', '#26a64e', '#39d353', '#7ee787'];
   const days = calendar.weeks.flatMap((week) => week.contributionDays);
   const max = Math.max(1, ...days.map((day) => day.contributionCount));
   return <div>
@@ -310,12 +310,12 @@ function ContributionHeatmap({ calendar }: { calendar: ContributionCalendar }) {
           <div className="grid min-w-max grid-flow-col gap-x-[3px]" style={{ gridTemplateColumns: `repeat(${calendar.weeks.length}, 10px)` }}>
             {calendar.weeks.map((week, weekIndex) => <div key={weekIndex} className="grid grid-rows-7 gap-y-[3px]">{week.contributionDays.map((day) => {
               const bucket = day.contributionCount === 0 ? 0 : Math.min(4, Math.ceil((day.contributionCount / max) * 4));
-              return <span key={day.date} className={`size-[10px] rounded-[3px] ${colors[bucket]}`} title={`${day.contributionCount} contributions on ${day.date}`} />;
+              return <span key={day.date} className="size-[10px] rounded-[3px]" style={{ backgroundColor: colors[bucket] }} title={`${day.contributionCount} contributions on ${day.date}`} />;
             })}</div>)}
           </div>
         </div>
       </div>
     </div>
-    <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-500"><span>Less</span><div className="flex gap-[3px]">{colors.map((color) => <span key={color} className={`size-2.5 rounded-[2px] ${color}`} />)}</div><span>More</span></div>
+    <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-400"><span>Less</span><div className="flex gap-[3px]">{colors.map((color) => <span key={color} className="size-2.5 rounded-[2px]" style={{ backgroundColor: color }} />)}</div><span>More</span></div>
   </div>;
 }

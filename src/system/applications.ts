@@ -1,7 +1,7 @@
 import {
   Activity, Brush, Calculator, CalendarDays, Camera, CheckSquare, Clock, CloudSun,
   Contact, FileText, Folder, Github, Globe, Image, Linkedin, ListTree, Mail, Music2, NotebookPen,
-  Settings, Store, Terminal, Video, type LucideIcon,
+  Settings, Store, Terminal, Video, AppWindow, type LucideIcon,
 } from 'lucide-react';
 import { lazy, type ComponentType } from 'react';
 import type { Application } from './contracts';
@@ -12,7 +12,7 @@ export interface AppProps {
 
 export type CoreAppId = 'files' | 'settings' | 'terminal' | 'task-manager' | 'system-monitor'
   | 'app-store' | 'notes' | 'calculator'
-  | 'editor' | 'calendar' | 'clock' | 'todo' | 'pdf' | 'photos' | 'music' | 'video' | 'screenshots' | 'paint' | 'browser' | 'weather' | 'mail' | 'contacts' | 'linkedin' | 'github';
+  | 'editor' | 'calendar' | 'clock' | 'todo' | 'pdf' | 'photos' | 'music' | 'video' | 'screenshots' | 'paint' | 'browser' | 'weather' | 'mail' | 'contacts' | 'linkedin' | 'github' | 'my-application';
 
 export const applicationCategories = {
   system: 'System',
@@ -50,6 +50,12 @@ function optionalApp(
 }
 
 export const applications: Record<CoreAppId, RegisteredApp> = {
+  'my-application': {
+    id: 'my-application', name: 'My Application', category: 'internet', instances: 'single', version: '1.0.0',
+    description: 'Save and open a website or project.', icon: AppWindow,
+    size: [680, 460], minimum: [320, 240], chromeMode: 'integrated',
+    component: lazy(() => import('../apps/my-application')),
+  },
   'task-manager': {
     id: 'task-manager', name: 'Task Manager', category: 'system', instances: 'single', version: '1.0.0',
     description: 'Inspect open Strata apps and end their processes.', icon: ListTree,
@@ -105,7 +111,7 @@ export const applications: Record<CoreAppId, RegisteredApp> = {
   calculator: {
     id: 'calculator', name: 'Calculator', category: 'productivity', instances: 'single', version: '1.0.0', optional: true,
     description: 'Calculate with a keyboard or keypad and revisit results.', icon: Calculator,
-    size: [300, 520], minimum: [280, 480], chromeMode: 'integrated', nonResizable: true, noMaximize: true,
+    size: [300, 520], minimum: [280, 480], chromeMode: 'integrated', nonResizable: true,
     component: lazy(() => import('../apps/calculator')),
   },
   clock: optionalApp({
