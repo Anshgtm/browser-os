@@ -10,6 +10,7 @@ import { BatteryCharging, Check, Layers, Search, Zap } from 'lucide-react';
 import { IoIosWifi } from 'react-icons/io';
 import { IoBluetooth } from 'react-icons/io5';
 import { useSystemPreferences } from '../../system/preferences';
+import { subscribeToBatteryBridge } from '../../system/battery-bridge';
 import { useOnline } from '../desktop-widgets';
 import { useLocalTime } from '../local-time';
 import { THANAS_CONTROL_CENTER_ICON, THANAS_TURTLE_LOGO } from '../thanas-assets';
@@ -32,7 +33,7 @@ export interface MenuBarProps<T extends string> {
 }
 
 const IOSBattery = ({ level, charging, lowPower }: { level: number | null; charging: boolean; lowPower?: boolean }) => {
-  const pct = Math.max(0, Math.min(100, level ?? 100));
+  const pct = level === null ? 0 : Math.max(0, Math.min(100, level));
   const fillColor = lowPower ? '#FFD60A' : charging ? '#32C04E' : pct <= 20 ? '#FE0E09' : '#ffffff';
   return (
     <div className="flex items-center gap-1" aria-hidden="true">
@@ -131,13 +132,28 @@ export const MenuBar = <T extends string,>({
   const { wifi, bluetooth, lowPowerMode, showTurtleLogo, update } = useSystemPreferences();
   const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
   const [batteryCharging, setBatteryCharging] = useState(false);
+  const [batteryAvailable, setBatteryAvailable] = useState<boolean | null>(null);
   const [openStatus, setOpenStatus] = useState<'bt' | 'wifi' | 'battery' | null>(null);
   const barRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     type BatteryManager = EventTarget & { level: number; charging: boolean };
     const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryManager> };
-    if (!nav.getBattery) return;
+    let bridgeReceived = false;
+    const stopBridge = subscribeToBatteryBridge(({ level, charging }) => {
+      bridgeReceived = true;
+      setBatteryLevel(level);
+      setBatteryCharging(charging);
+      setBatteryAvailable(true);
+    }, () => {
+      if (!bridgeReceived) setBatteryAvailable(false);
+    });
+    if (!nav.getBattery) {
+      const timeout = window.setTimeout(() => {
+        if (!bridgeReceived) setBatteryAvailable(false);
+      }, 1500);
+      return () => { window.clearTimeout(timeout); stopBridge(); };
+    }
     let live = true;
     let battery: BatteryManager | undefined;
     const sync = () => {
@@ -148,14 +164,18 @@ export const MenuBar = <T extends string,>({
     void nav.getBattery().then((b) => {
       if (!live) return;
       battery = b;
+      setBatteryAvailable(true);
       sync();
       b.addEventListener('levelchange', sync);
       b.addEventListener('chargingchange', sync);
-    }).catch(() => undefined);
+    }).catch(() => {
+      if (live) setBatteryAvailable(false);
+    });
     return () => {
       live = false;
       battery?.removeEventListener('levelchange', sync);
       battery?.removeEventListener('chargingchange', sync);
+      stopBridge();
     };
   }, []);
 
@@ -184,7 +204,9 @@ export const MenuBar = <T extends string,>({
     minute: '2-digit',
     hour12: true,
   });
-  const batteryTitle = `Battery ${batteryLevel ?? 100}%${batteryCharging ? ', charging' : ''}`;
+  const batteryTitle = batteryLevel === null
+    ? batteryAvailable === false ? 'Battery status unavailable in this browser' : 'Reading device battery…'
+    : `Battery ${batteryLevel}%${batteryCharging ? ', charging' : ''}`;
 
   const toggleStatus = (which: 'bt' | 'wifi' | 'battery') => {
     onCloseMenu?.();
@@ -359,6 +381,9 @@ export const MenuBar = <T extends string,>({
         <div className="relative thanas-status-optional">
           <StatusBtn onClick={() => toggleStatus('battery')} active={openStatus === 'battery'} title={batteryTitle}>
             <IOSBattery level={batteryLevel} charging={batteryCharging} lowPower={lowPowerMode} />
+            <span className="ml-1 text-[11px] tabular-nums" aria-hidden="true">
+              {batteryLevel === null ? '—' : `${batteryLevel}%`}
+            </span>
           </StatusBtn>
           {openStatus === 'battery' && (
             <FrostedPanel width={260}>
@@ -366,10 +391,14 @@ export const MenuBar = <T extends string,>({
                 <div className="font-semibold flex items-center gap-1.5">
                   Battery {batteryCharging && <BatteryCharging className="w-4 h-4" style={{ color: '#32C04E' }} />}
                 </div>
-                <div className="text-[12px] text-white/70">{batteryLevel ?? 100}%</div>
+                <div className="text-[12px] text-white/70">
+                  {batteryLevel === null ? batteryAvailable === false ? 'Unavailable' : 'Reading…' : `${batteryLevel}%`}
+                </div>
               </div>
               <div className="text-[12px] text-white/70 mb-2">
-                Power Source: {batteryCharging ? 'Power Adapter' : 'Battery'}
+                {batteryAvailable === false
+                  ? 'This browser does not expose device battery information.'
+                  : `Power Source: ${batteryCharging ? 'Power Adapter' : 'Battery'}`}
               </div>
               <div className="h-px bg-white/10 my-1.5" />
               <button

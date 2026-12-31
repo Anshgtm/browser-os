@@ -13,6 +13,8 @@ export interface WallpaperOption {
     | 'wallpaper-dolomites'
     | 'wallpaper-alps'
     | 'wallpaper-annapurna'
+    | 'wallpaper-pacific-coast'
+    | 'wallpaper-sunset-waves'
     | 'prism'
     | 'indigo'
     | 'golden'
@@ -31,6 +33,8 @@ export const THANAS_WALLPAPERS: readonly WallpaperOption[] = [
   { id: 'wallpaper-dolomites', label: 'Dolomites', src: '/thanas/wallpapers/wallpaper-dolomites.jpg', group: 'thanas' },
   { id: 'wallpaper-alps', label: 'Alps', src: '/thanas/wallpapers/wallpaper-alps.jpg', group: 'thanas' },
   { id: 'wallpaper-annapurna', label: 'Annapurna', src: '/thanas/wallpapers/wallpaper-annapurna.jpg', group: 'thanas' },
+  { id: 'wallpaper-pacific-coast', label: 'Pacific Coast', src: '/thanas/wallpapers/wallpaper-pacific-coast.png', group: 'strata' },
+  { id: 'wallpaper-sunset-waves', label: 'Sunset Waves', src: '/thanas/wallpapers/wallpaper-sunset-waves.png', group: 'strata' },
   { id: 'prism', label: 'Prism', previewClass: 'prism', group: 'strata' },
   { id: 'indigo', label: 'Indigo', previewClass: 'indigo', group: 'strata' },
   { id: 'golden', label: 'Golden', previewClass: 'golden', group: 'strata' },

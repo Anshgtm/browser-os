@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Strata Battery Bridge",
+  "version": "1.0.0",
+  "description": "Shares the Windows battery status with Strata using a local native host.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvSoWJcxXhfLhUPw76i2lNK+4hHC4mA45kcedS/Ih84R7wrQAhe/xPMlMT2TU8d1gRgxpbpQg/ZQw4fu0nVqswT4//D5Rql3/p+Pvdg1evXRXWjjrC9h/07VCAbjew/mF6uS9wRly0TVjzvW0277J3SPpc9/ab+P6o9qsunVe4g8XAaFjPvfHLpg81/KrNByzNj3omO6ocYYDMVZSLhSqBD9dN5l28Ta6jFmQfEj5kUYeG+dDT8spwFnnYwWN7cLo4lR7AYSL/rzpCODzOn0XlvFStCERQCGgMmDzvKMmiCq9+ufNTxN5JoNKYBLQlIqtnJCat1Xwzr7QKN2hRejnVQIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "host_permissions": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+  "background": { "scripts": ["background.js"], "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+    "js": ["content.js"],
+    "run_at": "document_start"
+  }],
+  "browser_specific_settings": {
+    "gecko": { "id": "strata-battery-bridge@strata.local" }
+  }
+}

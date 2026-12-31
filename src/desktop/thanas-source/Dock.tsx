@@ -46,9 +46,12 @@ export const Dock = ({
   const [currentScales, setCurrentScales] = useState<number[]>(() => Array(itemCount).fill(1));
   const [currentPositions, setCurrentPositions] = useState<number[]>([]);
   const [menu, setMenu] = useState<{ app: CoreAppId; position: MenuPosition }>();
+  const [windowSwitcherOpen, setWindowSwitcherOpen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const dockRef = useRef<HTMLElement>(null);
+  const switcherRef = useRef<HTMLDivElement>(null);
+  const windowSwitcherReturnFocusRef = useRef<HTMLElement | null>(null);
   const iconRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const rafRef = useRef<number | undefined>(undefined);
   const scalesRef = useRef<number[]>(Array(itemCount).fill(1));
@@ -68,6 +71,56 @@ export const Dock = ({
   useEffect(() => {
     setIsDockVisible(!dockAutoHide);
   }, [dockAutoHide]);
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code !== 'KeyW') return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.matches('input, textarea, select, [contenteditable="true"]')) return;
+      if (!windowSwitcherOpen && document.querySelector('[data-state="open"][role="dialog"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (windowSwitcherOpen) {
+        setWindowSwitcherOpen(false);
+        windowSwitcherReturnFocusRef.current?.focus();
+      } else {
+        windowSwitcherReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setWindowSwitcherOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [windowSwitcherOpen]);
+
+  useEffect(() => {
+    if (!windowSwitcherOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!dockRef.current?.contains(target) && !switcherRef.current?.contains(target)) setWindowSwitcherOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setWindowSwitcherOpen(false);
+        windowSwitcherReturnFocusRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [windowSwitcherOpen]);
+
+  useEffect(() => {
+    if (!windowSwitcherOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      const firstWindow = switcherRef.current?.querySelector<HTMLButtonElement>('[data-window-row]');
+      if (firstWindow) firstWindow.focus();
+      else switcherRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [windowSwitcherOpen]);
 
   const getResponsiveConfig = useCallback(() => {
     if (typeof window === 'undefined') {
@@ -91,7 +144,9 @@ export const Dock = ({
     return { baseSize, maxScale: 1.65, effectWidth: 280 };
   }, [isVertical, itemCount]);
 
-  const [config, setConfig] = useState(getResponsiveConfig);
+  // Keep the first client render identical to SSR. The viewport-based size is
+  // applied in the resize effect after hydration, so dock styles cannot drift.
+  const [config, setConfig] = useState({ baseSize: 54, maxScale: 1.55, effectWidth: 240 });
 
   useEffect(() => {
     const sync = () => setConfig(getResponsiveConfig());
@@ -227,7 +282,7 @@ export const Dock = ({
   const trashSize = baseSize;
   const totalLength = baseContentLength + separatorGap + separatorSize + separatorGap + trashSize;
 
-  const show = !dockAutoHide || isDockVisible || Boolean(menu) || menuOpen;
+  const show = !dockAutoHide || isDockVisible || Boolean(menu) || menuOpen || windowSwitcherOpen;
 
   const containerPositionStyle: React.CSSProperties =
     dockSide === 'left'
@@ -335,7 +390,7 @@ export const Dock = ({
                   aria-label="Open Launchpad"
                   aria-haspopup="dialog"
                   aria-expanded={menuOpen}
-                  onClick={() => { bounce(iconRefs.current[index]); openMenu(); }}
+                  onClick={() => { bounce(iconRefs.current[index]); setWindowSwitcherOpen(false); openMenu(); }}
                   className="group absolute flex flex-col items-center justify-end focus:outline-none"
                   style={getItemStyle(pos, scaled, Math.round(scale * 10))}
                 >
@@ -382,6 +437,7 @@ export const Dock = ({
                 aria-haspopup="menu"
                 onClick={() => {
                   bounce(iconRefs.current[index]);
+                  setWindowSwitcherOpen(false);
                   const manager = useWindows.getState();
                   if (active?.app === appId) manager.minimize(active.id);
                   else manager.launch(appId);
@@ -508,6 +564,83 @@ export const Dock = ({
           </button>
         </div>
       </nav>
+
+      {windowSwitcherOpen && (
+        <section
+          ref={switcherRef}
+          id="strata-open-windows"
+          role="dialog"
+          aria-label="Open windows"
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key !== 'Tab') return;
+            const buttons = switcherRef.current?.querySelectorAll<HTMLButtonElement>('[data-window-row]');
+            if (!buttons?.length) return;
+            const current = Array.from(buttons).indexOf(document.activeElement as HTMLButtonElement);
+            const next = event.shiftKey
+              ? current <= 0 ? buttons.length - 1 : current - 1
+              : current < 0 || current === buttons.length - 1 ? 0 : current + 1;
+            event.preventDefault();
+            buttons[next].focus();
+          }}
+          className="fixed z-[90] overflow-hidden rounded-2xl text-white"
+          style={{
+            ...(
+              dockSide === 'left'
+                ? { left: baseSize + 34, top: '50%', transform: 'translateY(-50%)' }
+                : dockSide === 'right'
+                  ? { right: baseSize + 34, top: '50%', transform: 'translateY(-50%)' }
+                  : { left: '50%', bottom: baseSize + 34, transform: 'translateX(-50%)' }
+            ),
+            width: 'min(390px, calc(100vw - 24px))',
+            maxHeight: 'min(460px, calc(100vh - 100px))',
+            background: 'rgba(28,28,32,0.88)',
+            backdropFilter: 'blur(30px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(30px) saturate(180%)',
+            border: '1px solid rgba(255,255,255,0.14)',
+            boxShadow: '0 22px 65px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.1)',
+          }}
+        >
+          <header className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+            <div>
+              <h2 className="text-[13px] font-semibold">Open windows</h2>
+              <p className="mt-0.5 text-[11px] text-white/55">Desktop {useWindows.getState().spaces.find((space) => space.id === activeSpace)?.name.replace('Desktop ', '') ?? '1'}</p>
+            </div>
+            <span className="text-[11px] tabular-nums text-white/55">{windows.filter((window) => window.workspaceId === activeSpace).length}</span>
+          </header>
+          <div className="overflow-y-auto p-2" style={{ maxHeight: 'min(390px, calc(100vh - 170px))' }}>
+            {windows.filter((window) => window.workspaceId === activeSpace).length ? (
+              windows.filter((window) => window.workspaceId === activeSpace).slice().reverse().map((window) => {
+                const app = applications[window.app];
+                const siblings = windows.filter((item) => item.app === window.app && item.workspaceId === activeSpace);
+                const title = siblings.length > 1 ? `${app.name} · Window ${siblings.indexOf(window) + 1}` : app.name;
+                return (
+                  <button
+                    key={window.id}
+                    data-window-row
+                    type="button"
+                    onClick={() => {
+                      useWindows.getState().focus(window.id);
+                      setWindowSwitcherOpen(false);
+                      windowSwitcherReturnFocusRef.current?.focus();
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
+                  >
+                    <span className="shrink-0"><ThanasAppIcon appId={window.app} size={34} radius={8} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px] font-medium">{title}</span>
+                      <span className="block mt-0.5 text-[10px] text-white/55">{window.minimized ? 'Minimized' : window.id === active?.id ? 'Active' : 'Open'}</span>
+                    </span>
+                    <span className="text-white/45" aria-hidden="true">↗</span>
+                  </button>
+                );
+              })
+            ) : (
+              <p className="px-3 py-6 text-center text-[12px] text-white/55">No open windows on this desktop.</p>
+            )}
+          </div>
+        </section>
+      )}
 
       {menu && (
         <CommandMenu

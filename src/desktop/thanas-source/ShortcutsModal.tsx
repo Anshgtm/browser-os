@@ -11,6 +11,7 @@ const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: 'Alt + Shift + F', action: 'Open Spotlight Search (alternate)' },
   { keys: 'Alt + Shift + Space', action: 'Open Launchpad / Applications' },
   { keys: 'Alt + Shift + M', action: 'Open Mission Control' },
+  { keys: 'Alt + Shift + W', action: 'Open Window Switcher (Tab to move, Enter to activate)' },
   { keys: 'Alt + Shift + D', action: 'Show / Restore Desktop' },
   { keys: 'Alt + Shift + ← / →', action: 'Snap Active Window Left / Right' },
   { keys: 'Ctrl + ⌘ + Q', action: 'Lock Screen' },

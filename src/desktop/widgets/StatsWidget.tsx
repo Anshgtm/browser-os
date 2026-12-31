@@ -5,6 +5,7 @@
  */
 'use client';
 
+import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { applications } from '../../system/applications';
 import { useDesktop } from '../../system/desktop-state';
@@ -23,7 +24,11 @@ interface ActivityData {
 const TOTAL_APPS = Object.keys(applications).length;
 
 export const StatsWidget = ({ className = '' }: { className?: string }) => {
-  const reduced = useReducedMotion();
+  const motionPreference = useReducedMotion();
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (motionPreference !== null) setReduced(motionPreference);
+  }, [motionPreference]);
   const removedApps = useDesktop((state) => state.removedApps);
   const desktopItems = useDesktop((state) => state.items);
   const openWindows = useWindows((state) => state.windows.length);
