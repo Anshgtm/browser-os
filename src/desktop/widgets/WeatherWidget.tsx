@@ -4,7 +4,8 @@
  */
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { MapPin, LocateFixed } from 'lucide-react';
+import { useLocationWeather, startLocationTracking, stopLocationTracking } from '../../system/location-weather';
 import { IoCloudySharp, IoPartlySunny, IoSunny, IoRainy, IoThunderstorm } from 'react-icons/io5';
 import {
   BsFillMoonStarsFill,
@@ -23,15 +24,6 @@ interface CurrentWeather {
   is_day: number;
   high: number;
   low: number;
-}
-
-interface HourSlot {
-  hour: string;
-  temp: number;
-  code: number;
-  is_day: number;
-  isSunset?: boolean;
-  isSunrise?: boolean;
 }
 
 const conditionLabel = (code: number, isDay: number) => {
@@ -75,89 +67,24 @@ const WeatherGlyph = ({
 };
 
 export const WeatherWidget = ({ className = '' }: { className?: string }) => {
-  const [label, setLabel] = useState('Local Weather');
-  const [current, setCurrent] = useState<CurrentWeather | null>(null);
-  const [hours, setHours] = useState<HourSlot[]>([]);
-  const [error, setError] = useState('');
-
-  const loadForecast = useCallback(async (lat: number, lon: number, title: string) => {
-    try {
-      const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}` +
-        '&current=temperature_2m,is_day,weather_code&hourly=temperature_2m,weather_code,is_day' +
-        '&daily=temperature_2m_max,temperature_2m_min,sunset,sunrise&timezone=auto&forecast_days=2';
-      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
-      if (!r.ok) throw new Error('Weather unavailable');
-      const j = await r.json();
-      const cur = j.current;
-      const daily = j.daily;
-      setLabel(title);
-      setError('');
-      setCurrent({
-        temp: Math.round(cur.temperature_2m),
-        weather_code: cur.weather_code,
-        is_day: cur.is_day,
-        high: Math.round(daily.temperature_2m_max[0]),
-        low: Math.round(daily.temperature_2m_min[0]),
-      });
-
-      const now = new Date();
-      const idxNow = j.hourly.time.findIndex((t: string) => new Date(t) >= now);
-      const start = idxNow > 0 ? idxNow : 0;
-      const sunset = daily.sunset?.[0] ? new Date(daily.sunset[0]) : null;
-      const sunrise = daily.sunrise?.[1] ? new Date(daily.sunrise[1]) : null;
-
-      const slots: HourSlot[] = [];
-      for (let i = 0; i < 6; i++) {
-        const k = start + i;
-        if (!j.hourly.time[k]) break;
-        const t = new Date(j.hourly.time[k]);
-        const h = t.getHours();
-        const ampm = h >= 12 ? 'PM' : 'AM';
-        const hr = (h % 12) || 12;
-        slots.push({
-          hour: `${hr}${ampm}`,
-          temp: Math.round(j.hourly.temperature_2m[k]),
-          code: j.hourly.weather_code[k],
-          is_day: j.hourly.is_day[k],
-        });
-      }
-
-      const insertAt = (when: Date | null, marker: Partial<HourSlot>) => {
-        if (!when || !j.hourly.time[start] || !j.hourly.time[start + 5]) return;
-        const slotStart = new Date(j.hourly.time[start]);
-        const last = new Date(j.hourly.time[start + 5]);
-        if (when < slotStart || when > last) return;
-        const offsetH = Math.round((when.getTime() - slotStart.getTime()) / 3.6e6);
-        const slotLabel = `${(when.getHours() % 12) || 12}:${String(when.getMinutes()).padStart(2, '0')}`;
-        slots.splice(Math.min(offsetH, Math.max(0, slots.length - 1)), 0, {
-          hour: slotLabel,
-          temp: 0,
-          code: 0,
-          is_day: 1,
-          ...marker,
-        });
-      };
-
-      insertAt(sunset, { isSunset: true });
-      insertAt(sunrise, { isSunrise: true });
-      setHours(slots.slice(0, 6));
-    } catch {
-      setError('Weather offline');
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => { void loadForecast(coords.latitude, coords.longitude, 'Local Weather'); },
-        () => { void loadForecast(12.97, 77.59, 'Bengaluru'); },
-        { timeout: 6000 },
-      );
-    } else {
-      void loadForecast(12.97, 77.59, 'Bengaluru');
-    }
-  }, [loadForecast]);
+  const weather = useLocationWeather();
+  const current: CurrentWeather | null = weather.temperature === null || weather.code === null ? null : {
+    temp: weather.temperature,
+    weather_code: weather.code,
+    is_day: weather.isDay,
+    high: weather.high ?? weather.temperature,
+    low: weather.low ?? weather.temperature,
+  };
+  const hours = weather.hours.map((hour) => {
+    const date = new Date(hour.time);
+    const hourValue = date.getHours();
+    return {
+      hour: `${(hourValue % 12) || 12}${hourValue >= 12 ? 'PM' : 'AM'}`,
+      temp: hour.temperature,
+      code: hour.code,
+      is_day: hour.isDay,
+    };
+  });
 
   return (
     <div
@@ -167,8 +94,9 @@ export const WeatherWidget = ({ className = '' }: { className?: string }) => {
       <div className="px-4 pt-3 pb-2.5">
         <div className="flex items-start justify-between">
           <div>
-            <div className="text-[14px]" style={{ fontWeight: 500, letterSpacing: '0.01em' }}>
-              {label}
+            <div className="text-[14px] flex items-center gap-1.5" style={{ fontWeight: 500, letterSpacing: '0.01em' }}>
+              <MapPin size={14} aria-hidden="true" />
+              {weather.locationName || 'Weather near you'}
             </div>
             <div
               className="leading-none mt-1"
@@ -189,11 +117,43 @@ export const WeatherWidget = ({ className = '' }: { className?: string }) => {
                   H:{current.high}° L:{current.low}°
                 </div>
               </>
-            ) : error ? (
-              <div className="text-[11px] text-white/60">{error}</div>
+            ) : weather.status === 'requesting' || weather.status === 'loading' ? (
+              <div className="text-[11px] text-white/70">Finding your location…</div>
             ) : null}
           </div>
         </div>
+
+        {weather.status !== 'ready' && !current && (
+          <div className="mt-3 rounded-2xl border border-white/15 bg-white/10 p-3">
+            <p className="text-[12px] text-white/80 mb-2">
+              {weather.error || 'Your coordinates are used for place-name and weather lookups. Tracking can be stopped at any time.'}
+            </p>
+            <button
+              type="button"
+              onClick={startLocationTracking}
+              disabled={weather.status === 'requesting' || weather.status === 'loading'}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/20 px-3 py-2 text-[12px] hover:bg-white/30 disabled:opacity-60"
+            >
+              <LocateFixed size={14} aria-hidden="true" />
+              {weather.status === 'requesting' || weather.status === 'loading' ? 'Finding location…' : 'Use my location'}
+            </button>
+          </div>
+        )}
+
+        {current && (
+          <div className="mt-2 flex items-center justify-between text-[10px] text-white/65">
+            <span>{weather.tracking ? 'Location tracking on' : 'Location tracking paused'}</span>
+            {weather.tracking ? (
+              <button type="button" onClick={stopLocationTracking} className="underline underline-offset-2 hover:text-white">
+                Stop tracking
+              </button>
+            ) : (
+              <button type="button" onClick={startLocationTracking} className="underline underline-offset-2 hover:text-white">
+                Resume
+              </button>
+            )}
+          </div>
+        )}
 
         {hours.length > 0 && (
           <div className="grid grid-cols-6 gap-1 mt-2">
@@ -202,16 +162,10 @@ export const WeatherWidget = ({ className = '' }: { className?: string }) => {
                 <div className="text-[11px] text-white/80" style={{ fontWeight: 400 }}>
                   {h.hour}
                 </div>
-                <WeatherGlyph code={h.code} isDay={h.is_day} size={20} sunset={h.isSunset} sunrise={h.isSunrise} />
-                {!h.isSunset && !h.isSunrise ? (
-                  <div className="text-[13px]" style={{ fontWeight: 500 }}>
-                    {h.temp}°
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-white/75" style={{ fontWeight: 400 }}>
-                    {h.isSunset ? 'Set' : 'Rise'}
-                  </div>
-                )}
+                <WeatherGlyph code={h.code} isDay={h.is_day} size={20} />
+                <div className="text-[13px]" style={{ fontWeight: 500 }}>
+                  {h.temp}°
+                </div>
               </div>
             ))}
           </div>

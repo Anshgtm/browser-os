@@ -105,6 +105,10 @@ export default function Settings({ openAppearance }: AppProps) {
   const [audioError, setAudioError] = useState(false);
 
   const dark = preferences.theme === 'dark';
+  const activeWallpaperOption = THANAS_WALLPAPERS.find((wallpaper) => wallpaper.id === appearance.wallpaper);
+  const activeWallpaperBackground = activeWallpaperOption?.src
+    ? `center / cover url("${activeWallpaperOption.src}")`
+    : STRATA_PREVIEW_BG[activeWallpaperOption?.previewClass ?? 'graphite'];
 
   const allNav = useMemo(
     () => [...SIDEBAR_NETWORK, ...SIDEBAR_MEDIA, ...SIDEBAR_SYSTEM],
@@ -436,9 +440,7 @@ export default function Settings({ openAppearance }: AppProps) {
                 <div
                   className="h-20 rounded-xl overflow-hidden relative ring-1 ring-black/10 dark:ring-white/10"
                   style={{
-                    backgroundImage: 'url(/thanas/wallpapers/wallpaper-mountain.jpg)',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
+                    background: activeWallpaperBackground,
                   }}
                 >
                   <div
@@ -448,6 +450,33 @@ export default function Settings({ openAppearance }: AppProps) {
                   <div className="absolute bottom-2 left-3 px-2 py-0.5 rounded-md bg-black/45 backdrop-blur-md text-[11px] font-medium text-white">
                     Live preview · {preferences.brightness}%
                   </div>
+                </div>
+              </div>
+              <div className="px-4 pb-4">
+                <div className="text-[12px] font-medium text-neutral-700 dark:text-neutral-200 mb-2">Wallpaper</div>
+                <div className="grid grid-cols-2 gap-3">
+                  {THANAS_WALLPAPERS.filter((wallpaper) =>
+                    wallpaper.id === 'wallpaper-pacific-coast' || wallpaper.id === 'wallpaper-sunset-waves',
+                  ).map((wallpaper) => (
+                    <button
+                      key={wallpaper.id}
+                      type="button"
+                      onClick={() => appearance.setWallpaper(wallpaper.id)}
+                      aria-pressed={appearance.wallpaper === wallpaper.id}
+                      className={`relative overflow-hidden rounded-xl border text-left transition ${
+                        appearance.wallpaper === wallpaper.id
+                          ? 'border-blue-500 ring-2 ring-blue-500/40'
+                          : 'border-black/10 dark:border-white/10 hover:border-blue-400'
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={wallpaper.src} alt="" className="w-full aspect-video object-cover" />
+                      <span className="block px-2.5 py-2 text-[11.5px] font-medium">{wallpaper.label}</span>
+                      {appearance.wallpaper === wallpaper.id && (
+                        <Check className="absolute top-2 right-2 w-4 h-4 rounded-full bg-blue-500 text-white p-0.5" />
+                      )}
+                    </button>
+                  ))}
                 </div>
               </div>
             </Card>

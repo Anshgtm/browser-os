@@ -8,6 +8,8 @@ export type Wallpaper =
   | 'wallpaper-dolomites'
   | 'wallpaper-alps'
   | 'wallpaper-annapurna'
+  | 'wallpaper-pacific-coast'
+  | 'wallpaper-sunset-waves'
   | 'prism'
   | 'indigo'
   | 'golden'
