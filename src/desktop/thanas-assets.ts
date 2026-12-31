@@ -98,4 +98,5 @@ export const APP_TILE_GRADIENTS: Record<CoreAppId, { bg: string; color: string }
   contacts: { bg: 'linear-gradient(145deg, #a8a29e 0%, #57534e 100%)', color: '#ffffff' },
   linkedin: { bg: 'linear-gradient(145deg, #38bdf8 0%, #0a66c2 100%)', color: '#ffffff' },
   github: { bg: 'linear-gradient(145deg, #55545f 0%, #17171c 100%)', color: '#ffffff' },
+  'my-application': { bg: 'linear-gradient(145deg, #76a7f6 0%, #3453a8 100%)', color: '#ffffff' },
 };

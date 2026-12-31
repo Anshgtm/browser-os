@@ -144,6 +144,10 @@
   pointer-events: none;
 }
 
+.thanas-desktop-stage .window-area:has(.app-window[data-layout="maximized"][data-focused="true"]:not([hidden])) {
+  z-index: 100;
+}
+
 .desktop.thanas-desktop-root[data-dock-side="left"] .window-area {
   left: 84px;
   bottom: 8px;
